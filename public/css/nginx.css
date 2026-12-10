@@ -1,0 +1,7 @@
+/* Nginx Page Styles */
+#nginx-list .panel-row {
+  align-items: center;
+}
+#nx-editor-box textarea {
+  line-height: 1.5;
+}

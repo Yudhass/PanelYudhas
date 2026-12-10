@@ -1,0 +1,65 @@
+/* MariaDB Page Styles */
+#db-list .panel-row,
+#db-user-list .panel-row,
+#db-grants-list .panel-row {
+  align-items: center;
+}
+
+#sql-output {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.db-priv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
+  background: #0F1419;
+  border: 1px solid #26313C;
+  border-radius: 10px;
+  padding: 10px;
+}
+
+.db-priv-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  color: #C9D5E1;
+  cursor: pointer;
+}
+
+.db-priv-item input {
+  accent-color: #3DD6B3;
+}
+
+.db-settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.db-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  background: #11181E;
+  border: 1px solid #232E39;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.db-setting-key {
+  color: #8B99A7;
+  shrink: 0;
+}
+
+.db-setting-val {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  color: #DDEFE9;
+  text-align: right;
+  word-break: break-all;
+}

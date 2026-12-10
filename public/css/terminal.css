@@ -1,0 +1,6 @@
+/* Terminal & SSH Page Styles */
+.xterm { padding: 6px; }
+@media (max-width: 767px) {
+  .term-controls { width: 100%; }
+  .term-controls > * { flex: 1 1 auto; }
+}

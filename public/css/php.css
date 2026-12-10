@@ -1,0 +1,133 @@
+/* PHP Manager Route Styles */
+.php-ver-card {
+  background: #11181E;
+  border: 1px solid #26313C;
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+.php-ver-card:hover {
+  border-color: #3A4958;
+}
+.php-ver-card.installed {
+  border-color: rgba(61, 214, 179, 0.28);
+}
+
+.php-tree-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 12, 16, 0.72);
+  backdrop-filter: blur(4px);
+  z-index: 9999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.php-tree-backdrop.open {
+  display: flex;
+}
+.php-tree-modal {
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  background: #161C22;
+  border: 1px solid #2C3845;
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+}
+.php-tree-modal.wide {
+  max-width: 720px;
+}
+.php-tree-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.php-tree-quick-btn {
+  background: #11181E;
+  border: 1px solid #2A3642;
+  color: #C9D5E1;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.php-tree-quick-btn:hover {
+  border-color: #3DD6B3;
+  color: #EAFBF7;
+}
+.php-tree-wrap {
+  border: 1px solid #26313C;
+  background: #0F1419;
+  border-radius: 10px;
+  padding: 6px;
+  max-height: 270px;
+  overflow-y: auto;
+}
+.php-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  color: #C9D5E1;
+  cursor: pointer;
+  user-select: none;
+}
+.php-tree-row:hover {
+  background: #19222A;
+}
+.php-tree-row.selected {
+  background: rgba(61, 214, 179, 0.14);
+  color: #7BE3C9;
+  border: 1px solid rgba(61, 214, 179, 0.3);
+}
+.php-tree-exp {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: #7E8D9C;
+  cursor: pointer;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+.php-tree-exp:hover {
+  color: #E7EDF2;
+}
+
+.php-ext-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #11181E;
+  border: 1px solid #26313C;
+  color: #C9D5E1;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.php-ext-pkg-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #11181E;
+  border: 1px solid #24303B;
+  border-radius: 8px;
+  padding: 7px 10px;
+}

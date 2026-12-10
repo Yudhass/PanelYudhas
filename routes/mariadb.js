@@ -1,0 +1,259 @@
+const express = require('express');
+const mysql = require('mysql2/promise');
+const fs = require('fs');
+const router = express.Router();
+
+const ALLOWED_PRIVILEGES = [
+  'SELECT',
+  'INSERT',
+  'UPDATE',
+  'DELETE',
+  'CREATE',
+  'DROP',
+  'ALTER',
+  'INDEX',
+  'CREATE VIEW',
+  'SHOW VIEW',
+  'CREATE ROUTINE',
+  'ALTER ROUTINE',
+  'EXECUTE',
+  'EVENT',
+  'TRIGGER',
+  'LOCK TABLES',
+  'REFERENCES',
+  'CREATE TEMPORARY TABLES'
+];
+
+const getConn = async () => {
+  const socketPath = process.env.DB_SOCKET;
+  if (socketPath && fs.existsSync(socketPath)) {
+    return mysql.createConnection({
+      socketPath,
+      user: process.env.DB_ROOT_USER || 'root',
+      password: process.env.DB_ROOT_PASS || ''
+    });
+  }
+  return mysql.createConnection({
+    host: process.env.DB_HOST || '127.0.0.1',
+    port: Number(process.env.DB_PORT || 3306),
+    user: process.env.DB_ROOT_USER || 'root',
+    password: process.env.DB_ROOT_PASS || ''
+  });
+};
+
+router.get('/overview', async (req, res) => {
+  let conn;
+  try {
+    conn = await getConn();
+    const [dbs] = await conn.query('SHOW DATABASES');
+    const [users] = await conn.query('SELECT User, Host FROM mysql.user');
+    const [grantRows] = await conn.query('SELECT * FROM mysql.db');
+    const [verRows] = await conn.query('SELECT VERSION() AS version');
+    const [varRows] = await conn.query(
+      "SHOW VARIABLES WHERE Variable_name IN ('port','datadir','socket','character_set_server','collation_server','max_connections','bind_address','sql_mode')"
+    );
+
+    const vars = {};
+    for (const row of varRows) {
+      vars[row.Variable_name] = row.Value;
+    }
+
+    const systemDbs = ['information_schema', 'mysql', 'performance_schema', 'sys'];
+    const filteredDbs = dbs.map((r) => r.Database).filter((d) => !systemDbs.includes(d));
+
+    const privColMap = [
+      ['Select_priv', 'SELECT'],
+      ['Insert_priv', 'INSERT'],
+      ['Update_priv', 'UPDATE'],
+      ['Delete_priv', 'DELETE'],
+      ['Create_priv', 'CREATE'],
+      ['Drop_priv', 'DROP'],
+      ['Alter_priv', 'ALTER'],
+      ['Index_priv', 'INDEX'],
+      ['Create_view_priv', 'CREATE VIEW'],
+      ['Show_view_priv', 'SHOW VIEW'],
+      ['Create_routine_priv', 'CREATE ROUTINE'],
+      ['Alter_routine_priv', 'ALTER ROUTINE'],
+      ['Execute_priv', 'EXECUTE'],
+      ['Event_priv', 'EVENT'],
+      ['Trigger_priv', 'TRIGGER'],
+      ['Lock_tables_priv', 'LOCK TABLES'],
+      ['References_priv', 'REFERENCES'],
+      ['Create_tmp_table_priv', 'CREATE TEMPORARY TABLES']
+    ];
+
+    const grants = grantRows.map((row) => {
+      const privs = privColMap.filter(([col]) => row[col] === 'Y').map(([, label]) => label);
+      return {
+        user: row.User,
+        host: row.Host,
+        db: row.Db,
+        privileges: privs,
+        allPrivileges: privs.length === privColMap.length,
+        grantOption: row.Grant_priv === 'Y'
+      };
+    });
+
+    res.json({
+      databases: filteredDbs,
+      users,
+      grants,
+      serverInfo: {
+        version: verRows[0]?.version || '-',
+        host: process.env.DB_HOST || '127.0.0.1',
+        port: vars.port || process.env.DB_PORT || '3306',
+        socket: vars.socket || process.env.DB_SOCKET || '-',
+        bindAddress: vars.bind_address || '-',
+        datadir: vars.datadir || '-',
+        charset: vars.character_set_server || '-',
+        collation: vars.collation_server || '-',
+        maxConnections: vars.max_connections || '-',
+        sqlMode: vars.sql_mode || '-'
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  } finally {
+    if (conn) await conn.end();
+  }
+});
+
+router.post('/databases', async (req, res) => {
+  const { dbName } = req.body;
+  if (!/^[a-zA-Z0-9_]+$/.test(dbName)) return res.status(400).json({ error: 'Nama database tidak valid' });
+  let conn;
+  try {
+    conn = await getConn();
+    await conn.query(`CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  } finally {
+    if (conn) await conn.end();
+  }
+});
+
+router.delete('/databases/:name', async (req, res) => {
+  const dbName = req.params.name;
+  if (!/^[a-zA-Z0-9_]+$/.test(dbName)) return res.status(400).json({ error: 'Nama database tidak valid' });
+  let conn;
+  try {
+    conn = await getConn();
+    await conn.query(`DROP DATABASE IF EXISTS \`${dbName}\``);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  } finally {
+    if (conn) await conn.end();
+  }
+});
+
+router.post('/users', async (req, res) => {
+  const { username, password, host, dbName } = req.body;
+  if (!/^[a-zA-Z0-9_]+$/.test(username)) return res.status(400).json({ error: 'Username tidak valid' });
+  const targetHost = host || '%';
+  let conn;
+  try {
+    conn = await getConn();
+    await conn.query(`CREATE USER IF NOT EXISTS ?@? IDENTIFIED BY ?`, [username, targetHost, password]);
+    await conn.query(`ALTER USER ?@? IDENTIFIED BY ?`, [username, targetHost, password]);
+    if (dbName && /^[a-zA-Z0-9_]+$/.test(dbName)) {
+      await conn.query(`GRANT ALL PRIVILEGES ON \`${dbName}\`.* TO ?@?`, [username, targetHost]);
+    }
+    await conn.query('FLUSH PRIVILEGES');
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  } finally {
+    if (conn) await conn.end();
+  }
+});
+
+router.post('/grant', async (req, res) => {
+  const { username, host, dbName, privileges, allPrivileges, withGrantOption } = req.body;
+  if (!username || !/^[a-zA-Z0-9_.-]+$/.test(username)) return res.status(400).json({ error: 'Username tidak valid' });
+  if (!dbName || !/^[a-zA-Z0-9_]+$/.test(dbName)) return res.status(400).json({ error: 'Nama database tidak valid' });
+  const targetHost = host || '%';
+
+  let privClause = 'ALL PRIVILEGES';
+  if (!allPrivileges) {
+    const selected = Array.isArray(privileges)
+      ? privileges.filter((p) => ALLOWED_PRIVILEGES.includes(p))
+      : [];
+    if (!selected.length) return res.status(400).json({ error: 'Pilih minimal satu hak akses' });
+    privClause = selected.join(', ');
+  }
+
+  let conn;
+  try {
+    conn = await getConn();
+    try {
+      await conn.query(`REVOKE ALL PRIVILEGES ON \`${dbName}\`.* FROM ?@?`, [username, targetHost]);
+    } catch {}
+    try {
+      await conn.query(`REVOKE GRANT OPTION ON \`${dbName}\`.* FROM ?@?`, [username, targetHost]);
+    } catch {}
+    const grantSql = `GRANT ${privClause} ON \`${dbName}\`.* TO ?@?${withGrantOption ? ' WITH GRANT OPTION' : ''}`;
+    await conn.query(grantSql, [username, targetHost]);
+    await conn.query('FLUSH PRIVILEGES');
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  } finally {
+    if (conn) await conn.end();
+  }
+});
+
+router.post('/revoke', async (req, res) => {
+  const { username, host, dbName } = req.body;
+  if (!username || !dbName || !/^[a-zA-Z0-9_]+$/.test(dbName)) {
+    return res.status(400).json({ error: 'Parameter tidak valid' });
+  }
+  const targetHost = host || '%';
+  let conn;
+  try {
+    conn = await getConn();
+    await conn.query(`REVOKE ALL PRIVILEGES ON \`${dbName}\`.* FROM ?@?`, [username, targetHost]);
+    try {
+      await conn.query(`REVOKE GRANT OPTION ON \`${dbName}\`.* FROM ?@?`, [username, targetHost]);
+    } catch {}
+    await conn.query('FLUSH PRIVILEGES');
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  } finally {
+    if (conn) await conn.end();
+  }
+});
+
+router.delete('/users', async (req, res) => {
+  const { username, host } = req.body;
+  let conn;
+  try {
+    conn = await getConn();
+    await conn.query(`DROP USER IF EXISTS ?@?`, [username, host]);
+    await conn.query('FLUSH PRIVILEGES');
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  } finally {
+    if (conn) await conn.end();
+  }
+});
+
+router.post('/query', async (req, res) => {
+  const { sql } = req.body;
+  if (!sql) return res.status(400).json({ error: 'Query kosong' });
+  let conn;
+  try {
+    conn = await getConn();
+    const [result] = await conn.query(sql);
+    res.json({ result });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  } finally {
+    if (conn) await conn.end();
+  }
+});
+
+module.exports = router;
