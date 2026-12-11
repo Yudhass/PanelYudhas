@@ -19,7 +19,9 @@ const cloudflareRoutes = require('./routes/cloudflare');
 const monitorRoutes = require('./routes/monitor');
 const settingsRoutes = require('./routes/settings');
 
+const crypto = require('crypto');
 const app = express();
+app.disable('x-powered-by');
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ noServer: true });
 
@@ -40,6 +42,7 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   if (req.path.endsWith('.js') || req.path.endsWith('.css') || req.path.endsWith('.html') || !req.path.includes('.')) {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
@@ -51,7 +54,24 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 const sessionParser = session({
-  secret: process.env.SESSION_SECRET || 'yudha-panel-secret',
+  secret: (() => {
+    const weak = new Set(['', 'yudha-panel-secret', 'yudha_panel_secret_change_this_123456789']);
+    const envSec = String(process.env.SESSION_SECRET || '').trim();
+    if (!weak.has(envSec)) return envSec;
+    const keyFile = path.join(__dirname, 'config', '.session-secret');
+    try {
+      if (fs.existsSync(keyFile)) {
+        const stored = fs.readFileSync(keyFile, 'utf8').trim();
+        if (stored.length >= 32) return stored;
+      }
+      fs.mkdirSync(path.dirname(keyFile), { recursive: true });
+      const generated = crypto.randomBytes(48).toString('hex');
+      fs.writeFileSync(keyFile, generated, { mode: 0o600 });
+      return generated;
+    } catch {
+      return crypto.randomBytes(48).toString('hex');
+    }
+  })(),
   resave: false,
   saveUninitialized: false,
   cookie: { maxAge: (Number(panelSettings.sessionMaxAgeHours) || 24) * 60 * 60 * 1000, httpOnly: true, sameSite: 'lax', secure: Boolean(panelSettings.secureCookies) }
@@ -62,7 +82,7 @@ app.use(sessionParser);
 const requireAuth = (req, res, next) => {
   if (req.session && req.session.authenticated) return next();
   if (req.path.startsWith('/api/')) return res.status(401).json({ error: 'Unauthorized' });
-  return res.redirect('/login.html');
+  return res.redirect('/login');
 };
 
 app.use((req, res, next) => {
@@ -81,9 +101,30 @@ app.get('/api/settings/public', (req, res) => {
   res.json(settingsRoutes.getPublicMeta());
 });
 
+const csrfOriginCheck = (req, res, next) => {
+  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return next();
+  const origin = req.headers.origin;
+  const host = req.headers['x-forwarded-host'] || req.headers.host;
+  if (origin && host) {
+    try {
+      const originHost = new URL(origin).host;
+      if (originHost !== host) {
+        return res.status(403).json({ error: 'Cross-origin request ditolak (CSRF protection).' });
+      }
+    } catch {
+      return res.status(403).json({ error: 'Origin header tidak valid.' });
+    }
+  }
+  return next();
+};
+app.use('/api', csrfOriginCheck);
+
 app.use('/api/auth', authRoutes);
-app.get('/login.html', (req, res) => {
+app.get('/login', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'login.html'));
+});
+app.get('/login.html', (req, res) => {
+  res.redirect('/login');
 });
 app.use('/img', express.static(path.join(__dirname, 'public', 'img')));
 
@@ -111,6 +152,21 @@ app.get('/index.html', requireAuth, (req, res) => res.redirect('/files'));
 app.use('/', requireAuth, express.static(path.join(__dirname, 'public')));
 
 server.on('upgrade', (request, socket, head) => {
+  const origin = request.headers.origin;
+  const host = request.headers['x-forwarded-host'] || request.headers.host;
+  if (origin && host) {
+    try {
+      if (new URL(origin).host !== host) {
+        socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+    } catch {
+      socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+  }
   sessionParser(request, {}, () => {
     if (!request.session || !request.session.authenticated) {
       socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
@@ -147,8 +203,16 @@ wss.on('connection', (ws, req) => {
   let args = [];
 
   if (mode === 'ssh' && sshHost) {
+    const cleanHost = String(sshHost).trim();
+    const cleanUser = String(sshUser || 'root').trim();
+    const cleanPort = String(Number(sshPort) || 22);
+    if (!/^[a-zA-Z0-9.:-]+$/.test(cleanHost) || cleanHost.startsWith('-') || !/^[a-zA-Z0-9._-]+$/.test(cleanUser) || Number(cleanPort) < 1 || Number(cleanPort) > 65535) {
+      ws.send(JSON.stringify({ type: 'data', data: '\r\n[Keamanan] Parameter SSH tidak valid.\r\n' }));
+      ws.close();
+      return;
+    }
     shell = 'ssh';
-    args = ['-o', 'StrictHostKeyChecking=no', '-p', sshPort, `${sshUser}@${sshHost}`];
+    args = ['-o', 'StrictHostKeyChecking=no', '-p', cleanPort, '--', `${cleanUser}@${cleanHost}`];
   }
 
   const ptyEnv = { ...process.env };
@@ -157,6 +221,7 @@ wss.on('connection', (ws, req) => {
   delete ptyEnv.ADMIN_PASS;
   delete ptyEnv.SESSION_SECRET;
   delete ptyEnv.DEFAULT_FILE_ROOT;
+  delete ptyEnv.DB_ROOT_PASS;
 
   const ptyProcess = pty.spawn(shell, args, {
     name: 'xterm-256color',

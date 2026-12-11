@@ -41,7 +41,7 @@ function formatUptime(sec) {
 async function loadSettings() {
   try {
     const res = await fetch('/api/settings');
-    if (res.status === 401) return (window.location.href = '/login.html');
+    if (res.status === 401) return (window.location.href = '/login');
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Gagal memuat pengaturan');
     currentSettingsData = data;
@@ -188,7 +188,7 @@ async function loadFirewall() {
 
   try {
     const res = await fetch('/api/settings/firewall');
-    if (res.status === 401) return (window.location.href = '/login.html');
+    if (res.status === 401) return (window.location.href = '/login');
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Gagal memuat firewall');
 

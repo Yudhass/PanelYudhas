@@ -7,6 +7,18 @@ const router = express.Router();
 const availDir = process.env.NGINX_SITES_AVAILABLE || '/etc/nginx/sites-available';
 const enabledDir = process.env.NGINX_SITES_ENABLED || '/etc/nginx/sites-enabled';
 
+const SAFE_SITE_NAME_RE = /^[a-zA-Z0-9._-]+$/;
+const UNSAFE_NGINX_CHARS_RE = /[;{}\r\n\0]/;
+const SAFE_PROXY_URL_RE = /^https?:\/\/[a-zA-Z0-9.:_-]+(\/[^\s;{}]*)?$/;
+
+function isValidSiteName(name) {
+  return typeof name === 'string' && name.length > 0 && name !== '.' && name !== '..' && SAFE_SITE_NAME_RE.test(name);
+}
+
+function hasUnsafeNginxChars(val) {
+  return UNSAFE_NGINX_CHARS_RE.test(String(val || ''));
+}
+
 const runCmd = (cmd) => new Promise((resolve) => {
   exec(cmd, (error, stdout, stderr) => {
     resolve({ ok: !error, stdout, stderr });
@@ -28,7 +40,10 @@ router.get('/sites', (req, res) => {
 });
 
 router.get('/sites/:name', (req, res) => {
-  const filePath = path.join(availDir, path.basename(req.params.name));
+  if (!isValidSiteName(req.params.name)) {
+    return res.status(400).json({ error: 'Nama file vhost tidak valid' });
+  }
+  const filePath = path.join(availDir, req.params.name);
   if (!fs.existsSync(filePath)) return res.status(404).json({ error: 'Vhost tidak ditemukan' });
   res.json({ name: req.params.name, content: fs.readFileSync(filePath, 'utf8') });
 });
@@ -36,19 +51,30 @@ router.get('/sites/:name', (req, res) => {
 router.post('/sites', (req, res) => {
   const { name, type, domain, target, rootPath, phpSocket } = req.body;
   if (!name || !domain) return res.status(400).json({ error: 'Nama file & domain wajib diisi' });
-  const safeName = path.basename(name);
+  if (!isValidSiteName(name)) {
+    return res.status(400).json({ error: 'Nama file vhost hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung' });
+  }
+  if (hasUnsafeNginxChars(domain)) {
+    return res.status(400).json({ error: 'Domain mengandung karakter konfigurasi Nginx yang tidak valid' });
+  }
+
+  const safeName = name;
   let config = '';
 
   if (type === 'proxy') {
+    const proxyTarget = String(target || 'http://127.0.0.1:3000').trim();
+    if (hasUnsafeNginxChars(proxyTarget) || !SAFE_PROXY_URL_RE.test(proxyTarget)) {
+      return res.status(400).json({ error: 'Target proxy harus berupa URL http:// atau https:// yang valid' });
+    }
     config = `server {
     listen 80;
     listen [::]:80;
-    server_name ${domain};
+    server_name ${domain.trim()};
 
     client_max_body_size 100M;
 
     location / {
-        proxy_pass ${target || 'http://127.0.0.1:3000'};
+        proxy_pass ${proxyTarget};
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection 'upgrade';
@@ -61,12 +87,16 @@ router.post('/sites', (req, res) => {
 }
 `;
   } else {
-    const sock = phpSocket || '/run/php/php-fpm.sock';
+    const safeRoot = String(rootPath || '/var/www/html').trim();
+    const sock = String(phpSocket || '/run/php/php-fpm.sock').trim();
+    if (hasUnsafeNginxChars(safeRoot) || hasUnsafeNginxChars(sock)) {
+      return res.status(400).json({ error: 'Root path atau PHP socket mengandung karakter tidak valid' });
+    }
     config = `server {
     listen 80;
     listen [::]:80;
-    server_name ${domain};
-    root ${rootPath || '/var/www/html'};
+    server_name ${domain.trim()};
+    root ${safeRoot};
     index index.php index.html index.htm;
 
     client_max_body_size 100M;
@@ -92,13 +122,18 @@ router.post('/sites', (req, res) => {
 });
 
 router.put('/sites/:name', (req, res) => {
-  const safeName = path.basename(req.params.name);
-  fs.writeFileSync(path.join(availDir, safeName), req.body.content || '');
+  if (!isValidSiteName(req.params.name)) {
+    return res.status(400).json({ error: 'Nama file vhost tidak valid' });
+  }
+  fs.writeFileSync(path.join(availDir, req.params.name), req.body.content || '');
   res.json({ success: true });
 });
 
 router.post('/sites/:name/toggle', (req, res) => {
-  const safeName = path.basename(req.params.name);
+  if (!isValidSiteName(req.params.name)) {
+    return res.status(400).json({ error: 'Nama file vhost tidak valid' });
+  }
+  const safeName = req.params.name;
   const availPath = path.join(availDir, safeName);
   const enabledPath = path.join(enabledDir, safeName);
 
@@ -111,7 +146,10 @@ router.post('/sites/:name/toggle', (req, res) => {
 });
 
 router.delete('/sites/:name', (req, res) => {
-  const safeName = path.basename(req.params.name);
+  if (!isValidSiteName(req.params.name)) {
+    return res.status(400).json({ error: 'Nama file vhost tidak valid' });
+  }
+  const safeName = req.params.name;
   const availPath = path.join(availDir, safeName);
   const enabledPath = path.join(enabledDir, safeName);
   if (fs.existsSync(enabledPath)) fs.unlinkSync(enabledPath);

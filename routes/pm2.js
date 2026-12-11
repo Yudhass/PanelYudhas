@@ -6,6 +6,16 @@ const dotenv = require('dotenv');
 const router = express.Router();
 
 const PANEL_ENV_KEYS = ['PORT', 'ADMIN_USER', 'ADMIN_PASS', 'SESSION_SECRET', 'DEFAULT_FILE_ROOT'];
+const SAFE_PM2_NAME_RE = /^[a-zA-Z0-9._-]+$/;
+const UNSAFE_ARGS_RE = /[;&|`$><\r\n\0]/;
+
+function isValidPm2Name(val) {
+  return typeof val === 'string' && val.length > 0 && val !== '.' && val !== '..' && SAFE_PM2_NAME_RE.test(val);
+}
+
+function shellQuote(val) {
+  return `'${String(val).replace(/'/g, `'\\''`)}'`;
+}
 
 function buildAppEnv(cwd) {
   const env = { ...process.env };
@@ -83,25 +93,43 @@ router.post('/start', async (req, res) => {
   if (!name || !cwd || (!useNpmStart && !script)) {
     return res.status(400).json({ error: 'Nama app, Folder project, dan Entry file wajib diisi' });
   }
-  if (!fs.existsSync(cwd)) {
+  if (!isValidPm2Name(name)) {
+    return res.status(400).json({ error: 'Nama app hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung' });
+  }
+  if (typeof cwd !== 'string' || !fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) {
     return res.status(400).json({ error: 'Direktori project tidak ditemukan' });
+  }
+  if (!useNpmStart && (typeof script !== 'string' || /[\r\n\0]/.test(script))) {
+    return res.status(400).json({ error: 'Entry file tidak valid' });
+  }
+  if (args && (typeof args !== 'string' || UNSAFE_ARGS_RE.test(args))) {
+    return res.status(400).json({ error: 'Argumen mengandung karakter shell yang tidak diizinkan' });
   }
 
   if (envVars && typeof envVars === 'string' && envVars.trim() !== '') {
     fs.writeFileSync(path.join(cwd, '.env'), envVars);
   }
 
-  let setupCmd = `cd "${cwd}"`;
+  let setupCmd = `cd ${shellQuote(cwd)}`;
   if (npmInstall) setupCmd += ` && npm install --production`;
 
-  const safeInterpreter = interpreter && fs.existsSync(interpreter) ? ` --interpreter "${interpreter}"` : '';
+  let safeInterpreter = '';
+  if (interpreter && typeof interpreter === 'string') {
+    if (!fs.existsSync(interpreter) || !fs.statSync(interpreter).isFile()) {
+      return res.status(400).json({ error: 'Path interpreter tidak valid' });
+    }
+    safeInterpreter = ` --interpreter ${shellQuote(interpreter)}`;
+  }
 
   let fullCmd;
   if (useNpmStart) {
-    fullCmd = `${setupCmd} && pm2 start npm --name "${name}" --update-env -- start && pm2 save`;
+    fullCmd = `${setupCmd} && pm2 start npm --name ${shellQuote(name)} --update-env -- start && pm2 save`;
   } else {
-    const argFlag = args ? ` -- ${args}` : '';
-    fullCmd = `${setupCmd} && pm2 start "${script}" --name "${name}"${safeInterpreter} --update-env${argFlag} && pm2 save`;
+    const argTokens = args && args.trim()
+      ? args.trim().split(/\s+/).map((tok) => shellQuote(tok)).join(' ')
+      : '';
+    const argFlag = argTokens ? ` -- ${argTokens}` : '';
+    fullCmd = `${setupCmd} && pm2 start ${shellQuote(script)} --name ${shellQuote(name)}${safeInterpreter} --update-env${argFlag} && pm2 save`;
   }
 
   const result = await runCmd(fullCmd, { cwd });
@@ -111,14 +139,14 @@ router.post('/start', async (req, res) => {
 
 router.post('/npm-install', async (req, res) => {
   const { cwd } = req.body;
-  if (!cwd) {
+  if (!cwd || typeof cwd !== 'string') {
     return res.status(400).json({ error: 'Folder project wajib diisi' });
   }
-  if (!fs.existsSync(cwd)) {
+  if (!fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) {
     return res.status(400).json({ error: 'Direktori project tidak ditemukan' });
   }
 
-  const result = await runCmd(`cd "${cwd}" && npm install`, { cwd });
+  const result = await runCmd(`cd ${shellQuote(cwd)} && npm install`, { cwd });
   const output = cleanLogText([result.stdout, result.stderr].filter(Boolean).join('\n')).trim();
   if (!result.ok) return res.status(500).json({ error: cleanLogText(result.stderr || result.stdout) || 'npm install gagal', output });
   res.json({ success: true, output });
@@ -129,12 +157,15 @@ router.post('/npm-start', async (req, res) => {
   if (!name || !cwd) {
     return res.status(400).json({ error: 'Nama app dan Folder project wajib diisi' });
   }
-  if (!fs.existsSync(cwd)) {
+  if (!isValidPm2Name(name)) {
+    return res.status(400).json({ error: 'Nama app tidak valid' });
+  }
+  if (typeof cwd !== 'string' || !fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) {
     return res.status(400).json({ error: 'Direktori project tidak ditemukan' });
   }
 
-  await runCmd(`pm2 delete "${name}"`, { cwd });
-  const result = await runCmd(`cd "${cwd}" && pm2 start npm --name "${name}" --update-env -- start && pm2 save`, { cwd });
+  await runCmd(`pm2 delete ${shellQuote(name)}`, { cwd });
+  const result = await runCmd(`cd ${shellQuote(cwd)} && pm2 start npm --name ${shellQuote(name)} --update-env -- start && pm2 save`, { cwd });
   if (!result.ok) return res.status(500).json({ error: result.stderr || result.stdout });
   res.json({ success: true, output: result.stdout });
 });
@@ -143,12 +174,16 @@ router.post('/action', async (req, res) => {
   const { target, action } = req.body;
   const allowed = ['restart', 'stop', 'delete', 'reload'];
   if (!allowed.includes(action)) return res.status(400).json({ error: 'Action tidak valid' });
+  const targetStr = String(target ?? '');
+  if (!isValidPm2Name(targetStr)) {
+    return res.status(400).json({ error: 'Target app PM2 tidak valid' });
+  }
 
   const needsUpdateEnv = action === 'restart' || action === 'reload';
-  const appCwd = needsUpdateEnv ? await findPm2AppCwd(target) : null;
+  const appCwd = needsUpdateEnv ? await findPm2AppCwd(targetStr) : null;
   const cmd = needsUpdateEnv
-    ? `pm2 ${action} "${target}" --update-env && pm2 save`
-    : `pm2 ${action} "${target}" && pm2 save`;
+    ? `pm2 ${action} ${shellQuote(targetStr)} --update-env && pm2 save`
+    : `pm2 ${action} ${shellQuote(targetStr)} && pm2 save`;
 
   const result = await runCmd(cmd, { cwd: appCwd });
   if (!result.ok) return res.status(500).json({ error: result.stderr });
@@ -156,8 +191,8 @@ router.post('/action', async (req, res) => {
 });
 
 router.get('/logs/:name/stream', (req, res) => {
-  const name = req.params.name.replace(/[^a-zA-Z0-9_-]/g, '');
-  if (!name) return res.status(400).end();
+  const name = req.params.name.replace(/[^a-zA-Z0-9._-]/g, '');
+  if (!isValidPm2Name(name)) return res.status(400).end();
 
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -192,8 +227,9 @@ router.get('/logs/:name/stream', (req, res) => {
 });
 
 router.get('/logs/:name', async (req, res) => {
-  const name = req.params.name.replace(/[^a-zA-Z0-9_-]/g, '');
-  const result = await runCmd(`pm2 logs "${name}" --raw --nostream --lines 100`);
+  const name = req.params.name.replace(/[^a-zA-Z0-9._-]/g, '');
+  if (!isValidPm2Name(name)) return res.status(400).json({ error: 'Nama app tidak valid' });
+  const result = await runCmd(`pm2 logs ${shellQuote(name)} --raw --nostream --lines 100`);
   res.json({ logs: cleanLogText(result.stdout + '\n' + result.stderr).trim() });
 });
 

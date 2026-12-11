@@ -3,6 +3,9 @@ const mysql = require('mysql2/promise');
 const fs = require('fs');
 const router = express.Router();
 
+const SYSTEM_DBS = ['information_schema', 'mysql', 'performance_schema', 'sys'];
+const PROTECTED_DB_USERS = ['mariadb.sys', 'mysql.sys', 'mysql.infoschema', 'mysql.session'];
+
 const ALLOWED_PRIVILEGES = [
   'SELECT',
   'INSERT',
@@ -58,8 +61,7 @@ router.get('/overview', async (req, res) => {
       vars[row.Variable_name] = row.Value;
     }
 
-    const systemDbs = ['information_schema', 'mysql', 'performance_schema', 'sys'];
-    const filteredDbs = dbs.map((r) => r.Database).filter((d) => !systemDbs.includes(d));
+    const filteredDbs = dbs.map((r) => r.Database).filter((d) => !SYSTEM_DBS.includes(d));
 
     const privColMap = [
       ['Select_priv', 'SELECT'],
@@ -121,6 +123,9 @@ router.get('/overview', async (req, res) => {
 router.post('/databases', async (req, res) => {
   const { dbName } = req.body;
   if (!/^[a-zA-Z0-9_]+$/.test(dbName)) return res.status(400).json({ error: 'Nama database tidak valid' });
+  if (SYSTEM_DBS.includes(dbName.toLowerCase())) {
+    return res.status(403).json({ error: 'Nama database sistem tidak diizinkan' });
+  }
   let conn;
   try {
     conn = await getConn();
@@ -136,6 +141,9 @@ router.post('/databases', async (req, res) => {
 router.delete('/databases/:name', async (req, res) => {
   const dbName = req.params.name;
   if (!/^[a-zA-Z0-9_]+$/.test(dbName)) return res.status(400).json({ error: 'Nama database tidak valid' });
+  if (SYSTEM_DBS.includes(dbName.toLowerCase())) {
+    return res.status(403).json({ error: 'Database sistem tidak boleh dihapus' });
+  }
   let conn;
   try {
     conn = await getConn();
@@ -228,10 +236,17 @@ router.post('/revoke', async (req, res) => {
 
 router.delete('/users', async (req, res) => {
   const { username, host } = req.body;
+  if (!username || typeof username !== 'string' || !/^[a-zA-Z0-9_.-]+$/.test(username)) {
+    return res.status(400).json({ error: 'Username tidak valid' });
+  }
+  if (PROTECTED_DB_USERS.includes(username.toLowerCase())) {
+    return res.status(403).json({ error: 'Akun sistem database tidak boleh dihapus' });
+  }
+  const targetHost = typeof host === 'string' && host.trim() ? host.trim() : '%';
   let conn;
   try {
     conn = await getConn();
-    await conn.query(`DROP USER IF EXISTS ?@?`, [username, host]);
+    await conn.query(`DROP USER IF EXISTS ?@?`, [username, targetHost]);
     await conn.query('FLUSH PRIVILEGES');
     res.json({ success: true });
   } catch (err) {

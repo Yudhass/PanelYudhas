@@ -49,9 +49,12 @@ router.post('/setup', async (req, res) => {
   const hash = await bcrypt.hash(password, 10);
   fs.mkdirSync(path.dirname(authFile), { recursive: true });
   fs.writeFileSync(authFile, JSON.stringify({ username, passwordHash: hash }, null, 2));
-  req.session.authenticated = true;
-  req.session.username = username;
-  res.json({ success: true });
+  req.session.regenerate((err) => {
+    if (err) return res.status(500).json({ error: 'Gagal membuat sesi' });
+    req.session.authenticated = true;
+    req.session.username = username;
+    res.json({ success: true });
+  });
 });
 
 router.post('/login', async (req, res) => {
@@ -80,9 +83,12 @@ router.post('/login', async (req, res) => {
   }
 
   loginAttempts.delete(ip);
-  req.session.authenticated = true;
-  req.session.username = username;
-  res.json({ success: true });
+  req.session.regenerate((err) => {
+    if (err) return res.status(500).json({ error: 'Gagal membuat sesi' });
+    req.session.authenticated = true;
+    req.session.username = username;
+    res.json({ success: true });
+  });
 });
 
 router.post('/logout', (req, res) => {
