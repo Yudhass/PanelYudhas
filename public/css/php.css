@@ -33,7 +33,8 @@
 .php-tree-modal {
   width: 100%;
   max-width: 560px;
-  max-height: 90vh;
+  max-height: 90dvh;
+  overflow-y: auto;
   background: #161C22;
   border: 1px solid #2C3845;
   border-radius: 16px;

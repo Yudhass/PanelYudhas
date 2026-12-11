@@ -200,7 +200,7 @@
               </div>
               <div id="fm-bulk-bar" class="fm-bulk-bar hidden">
                 <span id="fm-bulk-count" class="text-xs text-[#DDEFE9] font-medium">0 dipilih</span>
-                <div class="flex items-center gap-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
                   <button onclick="clearFileSelection()" class="btn btn-ghost btn-sm !py-1 !px-2.5 !text-xs">Batal</button>
                   <button onclick="moveSelectedItems()" class="btn btn-secondary btn-sm !py-1 !px-2.5 !text-xs">Pindahkan</button>
                   <button onclick="deleteSelectedItems()" class="btn btn-danger btn-sm !py-1 !px-2.5 !text-xs">Hapus berkas</button>
@@ -231,7 +231,7 @@
                   <div class="text-xs text-[#7E8D9C] mb-1">File aktif</div>
                   <div id="editor-file-label" class="mono text-[12px] text-[#9FE8D6] truncate">Pilih file untuk diedit...</div>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
                   <select id="editor-mode" onchange="changeEditorMode()" class="input-field !w-auto !py-2 !pr-8 !text-xs">
                     <option value="javascript">JavaScript / Node</option>
                     <option value="php">PHP</option>
@@ -252,7 +252,7 @@
 
           <div id="fm-terminal-panel" class="card p-3 sm:p-4 hidden">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2.5 mb-2.5 border-b border-[#26313C]">
-              <div class="flex items-center gap-2.5 min-w-0">
+              <div class="flex flex-wrap items-center gap-2 min-w-0">
                 <span id="fm-term-dot" class="w-2.5 h-2.5 rounded-full bg-[#4E5B68] shrink-0"></span>
                 <span class="text-xs font-medium text-[#E7EDF2] shrink-0">Terminal Direktori</span>
                 <span id="fm-term-cwd-label" class="mono text-[11px] text-[#3DD6B3] bg-[#11181E] border border-[#273440] rounded px-2 py-0.5 truncate">/var/www</span>

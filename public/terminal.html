@@ -151,7 +151,7 @@
       </header>
 
       <main class="flex-1 content-pad w-full">
-        <section id="tab-terminal" class="tab-panel space-y-4 flex flex-col" style="min-height: calc(100vh - 120px);">
+        <section id="tab-terminal" class="tab-panel space-y-4 flex flex-col" style="min-height: calc(100dvh - 110px);">
           <div class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
             <div class="section-head mb-0">
               <h2>Terminal & SSH</h2>
@@ -160,14 +160,14 @@
             <div class="flex flex-wrap items-end gap-2 term-controls">
               <button onclick="connectTerminal('local')" class="btn btn-secondary btn-sm">Shell lokal</button>
               <div class="hidden sm:block w-px h-8 bg-[#2A3440] mx-1"></div>
-              <input id="ssh-user" value="root" placeholder="User" class="input-field !w-24 !py-2 !text-xs">
-              <input id="ssh-host" placeholder="Host / IP" class="input-field !w-40 !py-2 !text-xs">
-              <input id="ssh-port" value="22" placeholder="Port" class="input-field !w-20 !py-2 !text-xs">
+              <input id="ssh-user" value="root" placeholder="User" class="input-field w-full sm:w-24 !py-2 !text-xs">
+              <input id="ssh-host" placeholder="Host / IP" class="input-field w-full sm:w-40 !py-2 !text-xs">
+              <input id="ssh-port" value="22" placeholder="Port" class="input-field w-full sm:w-20 !py-2 !text-xs">
               <button onclick="connectTerminal('ssh')" class="btn btn-primary btn-sm">Connect SSH</button>
             </div>
           </div>
           <div class="card p-2 sm:p-3 flex-1 min-h-[360px] flex flex-col">
-            <div class="flex items-center justify-between gap-2 px-2 pb-2 mb-2 border-b border-[#26313C]">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-2 pb-2 mb-2 border-b border-[#26313C]">
               <div class="flex items-center gap-2">
                 <span class="w-2.5 h-2.5 rounded-full bg-[#4E5B68]"></span>
                 <span class="text-xs text-[#8B99A7]">Sesi terminal</span>
@@ -178,7 +178,6 @@
           </div>
         </section>
 
-      </main>
       </main>
     </div>
   </div>
