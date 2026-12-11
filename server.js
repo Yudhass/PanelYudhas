@@ -18,6 +18,9 @@ const nodeRoutes = require('./routes/node');
 const cloudflareRoutes = require('./routes/cloudflare');
 const monitorRoutes = require('./routes/monitor');
 const settingsRoutes = require('./routes/settings');
+const cronRoutes = require('./routes/cron');
+const logsRoutes = require('./routes/logs');
+const backupRoutes = require('./routes/backup');
 
 const crypto = require('crypto');
 const app = express();
@@ -138,8 +141,11 @@ app.use('/api/node', requireAuth, nodeRoutes);
 app.use('/api/cloudflare', requireAuth, cloudflareRoutes);
 app.use('/api/monitor', requireAuth, monitorRoutes);
 app.use('/api/settings', requireAuth, settingsRoutes);
+app.use('/api/cron', requireAuth, cronRoutes);
+app.use('/api/logs', requireAuth, logsRoutes);
+app.use('/api/backup', requireAuth, backupRoutes);
 
-const pageRoutes = ['monitor', 'files', 'php-projects', 'node-projects', 'nginx', 'mariadb', 'phpmyadmin', 'cloudflare', 'pm2', 'php', 'terminal', 'settings'];
+const pageRoutes = ['monitor', 'files', 'php-projects', 'node-projects', 'nginx', 'mariadb', 'phpmyadmin', 'cloudflare', 'pm2', 'php', 'terminal', 'backup-sc', 'backup-db', 'cron', 'logs', 'settings'];
 pageRoutes.forEach((page) => {
   app.get([`/${page}`, `/${page}/*`], requireAuth, (req, res) => {
     res.sendFile(path.join(__dirname, 'public', `${page}.html`));

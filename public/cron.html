@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cron Jobs - YudhaPanel</title>
+  <link rel="icon" type="image/webp" href="/img/logo.webp">
+  <link rel="apple-touch-icon" href="/img/logo.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['DM Sans', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class="min-h-screen">
+  <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+  <div class="flex min-h-screen">
+    <!-- Sidebar -->
+    <aside class="sidebar w-[280px] bg-[#141A20] border-r border-[#27323D] flex flex-col justify-between shrink-0">
+      <div class="p-4">
+        <div class="flex items-center justify-between gap-3 px-2 py-2 mb-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-lg bg-[#1D2A2A] border border-[#2E4A43] flex items-center justify-center shrink-0 overflow-hidden">
+              <img src="/img/logo.webp" alt="YudhaPanel" class="w-full h-full object-cover">
+            </div>
+            <div class="min-w-0">
+              <h1 class="text-[15px] font-semibold text-[#F1F5F8] leading-tight truncate">YudhaPanel</h1>
+              <p class="text-[11px] text-[#7E8D9C] truncate">Ubuntu Server Control</p>
+            </div>
+          </div>
+          <button onclick="closeSidebar()" class="lg:hidden btn btn-ghost btn-sm !p-1.5" aria-label="Tutup menu">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="group-label">Workspace</div>
+        <nav class="space-y-1">
+          <a href="/monitor" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+            <span>Monitor</span>
+          </a>
+          <a href="/files" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l1.8 2H19.5A1.5 1.5 0 0 1 21 9.5v7a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5v-9Z"/></svg>
+            <span>File Manager</span>
+          </a>
+        </nav>
+
+        <div class="group-label">Website</div>
+        <nav class="space-y-1">
+          <a href="/php-projects" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M8 14l2 2-2 2M13 17h3"/></svg>
+            <span>Projek PHP</span>
+          </a>
+          <a href="/node-projects" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="2.5"/><circle cx="16" cy="16" r="2.5"/><path d="M10.5 8h2A3.5 3.5 0 0 1 16 11.5v2M13.5 16h-2A3.5 3.5 0 0 1 8 12.5v-2"/></svg>
+            <span>Projek Node.js</span>
+          </a>
+        </nav>
+
+        <div class="group-label">Layanan</div>
+        <nav class="space-y-1">
+          <a href="/nginx" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3 4.5 7.2v9.6L12 21l7.5-4.2V7.2L12 3Z"/><path d="M12 8v8M8.5 10.2 12 8l3.5 2.2"/></svg>
+            <span>Nginx</span>
+          </a>
+          <a href="/mariadb" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="12" cy="6" rx="6.5" ry="2.5"/><path d="M5.5 6v6c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5V6"/><path d="M5.5 12v6c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-6"/></svg>
+            <span>MariaDB</span>
+          </a>
+          <a href="/phpmyadmin" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6.5h16v9H4z"/><path d="M8 18.5h8M9 9.5h2.5v3H9zM13 9.5h2v3h-2z"/></svg>
+            <span>phpMyAdmin</span>
+          </a>
+          <a href="/cloudflare" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6.5 19h11a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 7.7 9.6 3.5 3.5 0 0 0 6.5 19Z"/></svg>
+            <span>Cloudflare Tunnel</span>
+          </a>
+        </nav>
+
+        <div class="group-label">Backup</div>
+        <nav class="space-y-1">
+          <a href="/backup-sc" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></svg>
+            <span>Backup SC</span>
+          </a>
+          <a href="/backup-db" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="12" cy="5.5" rx="6.5" ry="2.5"/><path d="M5.5 5.5v7c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-7"/><path d="M12 15v6m0 0-3-3m3 3 3-3"/></svg>
+            <span>Backup Database</span>
+          </a>
+        </nav>
+
+        <div class="group-label">Runtime</div>
+        <nav class="space-y-1">
+          <a href="/pm2" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="2.5"/><circle cx="16" cy="16" r="2.5"/><path d="M10.5 8h2A3.5 3.5 0 0 1 16 11.5v2M13.5 16h-2A3.5 3.5 0 0 1 8 12.5v-2"/></svg>
+            <span>Node.js Manager</span>
+          </a>
+          <a href="/php" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="12" cy="12" rx="9" ry="5.5"/><path d="M7.5 14v-4h2a1.5 1.5 0 0 1 0 3h-2M12 10v4m0-2h2v2M16 14v-4h2a1.5 1.5 0 0 1 0 3h-2"/></svg>
+            <span>PHP Manager</span>
+          </a>
+        </nav>
+
+        <div class="group-label">Sistem</div>
+        <nav class="space-y-1">
+          <a href="/terminal" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4.5 6.5 9 11l-4.5 4.5M11 16.5h8.5"/><rect x="3" y="4" width="18" height="16" rx="2.5"/></svg>
+            <span>Terminal & SSH</span>
+          </a>
+          <a href="/cron" class="nav-btn active">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 3h6"/></svg>
+            <span>Cron Jobs</span>
+          </a>
+          <a href="/logs" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2"/></svg>
+            <span>Log Viewer</span>
+          </a>
+          <a href="/settings" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+            <span>Pengaturan Panel</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-4 soft-divider space-y-3">
+        <div class="flex items-center gap-2.5 text-xs text-[#9AA8B6]">
+          <span class="w-2 h-2 rounded-full bg-[#3DD6B3]"></span>
+          <span>Panel aktif di port 8888</span>
+        </div>
+        <button onclick="logout()" class="btn btn-ghost w-full justify-center text-xs">Keluar dari sesi</button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main-wrap flex-1 min-w-0 flex flex-col">
+      <header class="mobile-topbar hidden items-center justify-between px-4 py-3 bg-[#141A20] border-b border-[#27323D] sticky top-0 z-30">
+        <div class="flex items-center gap-3">
+          <button onclick="openSidebar()" class="btn btn-ghost btn-sm !p-2" aria-label="Buka menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <img src="/img/logo.webp" alt="YudhaPanel" class="w-6 h-6 rounded-md object-cover border border-[#2E4A43] shrink-0">
+          <span class="font-semibold text-[15px] text-[#F1F5F8]">YudhaPanel</span>
+        </div>
+        <button onclick="logout()" class="btn btn-ghost btn-sm">Keluar</button>
+      </header>
+
+      <main class="flex-1 content-pad w-full">
+        <section class="tab-panel space-y-5">
+          <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div class="section-head mb-0">
+              <h2>Cron Jobs Manager</h2>
+              <p>Atur tugas otomatis di server (seperti backup database atau scheduler) tanpa perlu menghafal kode cron.</p>
+            </div>
+            <button onclick="loadCronJobs()" class="btn btn-ghost btn-sm self-start lg:self-auto">Refresh</button>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+            <!-- Form Builder Mudah -->
+            <div class="xl:col-span-5 card p-4 sm:p-5 space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <h3 id="cron-form-title" class="text-base font-semibold text-[#F1F5F8]">Tambah Jadwal Baru</h3>
+                <button type="button" id="cron-cancel-edit" onclick="resetCronForm()" class="btn btn-ghost btn-sm hidden">Batal Edit</button>
+              </div>
+              <input type="hidden" id="cron-edit-id" value="">
+
+              <!-- Langkah 1: Jadwal -->
+              <div class="bg-[#11181E] border border-[#25303B] rounded-xl p-3.5 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-semibold text-[#E7EDF2]">1. Kapan Tugas Dijalankan?</span>
+                  <span id="cron-schedule-code-badge" class="mono text-[11px] text-[#3DD6B3] bg-[#0B1014] border border-[#26313C] px-2 py-0.5 rounded">0 2 * * *</span>
+                </div>
+
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Frekuensi</label>
+                  <select id="cron-freq" onchange="onCronFreqChange()" class="input-field !py-2 !text-xs">
+                    <option value="every-minute">Setiap 1 Menit</option>
+                    <option value="every-n-minutes">Setiap Beberapa Menit (misal tiap 5 menit)</option>
+                    <option value="hourly">Setiap 1 Jam</option>
+                    <option value="daily" selected>Setiap Hari (Jam Tertentu)</option>
+                    <option value="weekly">Setiap Minggu (Hari & Jam Tertentu)</option>
+                    <option value="monthly">Setiap Bulan (Tanggal & Jam Tertentu)</option>
+                    <option value="reboot">Otomatis Saat Server Menyala (@reboot)</option>
+                    <option value="custom">Mode Lanjutan (Ketik Kode Cron Sendiri)</option>
+                  </select>
+                </div>
+
+                <!-- Sub-input sesuai frekuensi -->
+                <div id="cron-opt-n-min" class="hidden">
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Jalankan setiap berapa menit?</label>
+                  <div class="flex items-center gap-2">
+                    <input id="cron-val-n-min" type="number" min="1" max="59" value="5" oninput="syncCronSchedule()" class="input-field !py-2 !text-xs w-28">
+                    <span class="text-xs text-[#8B99A7]">menit sekali (1–59)</span>
+                  </div>
+                </div>
+
+                <div id="cron-opt-minute-only" class="hidden">
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Pada menit ke-berapa setiap jam?</label>
+                  <div class="flex items-center gap-2">
+                    <input id="cron-val-hour-min" type="number" min="0" max="59" value="0" oninput="syncCronSchedule()" class="input-field !py-2 !text-xs w-28">
+                    <span class="text-xs text-[#8B99A7]">(0 = tepat di awal jam, misal 01:00, 02:00)</span>
+                  </div>
+                </div>
+
+                <div id="cron-opt-weekday" class="hidden">
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Pilih Hari</label>
+                  <select id="cron-val-weekday" onchange="syncCronSchedule()" class="input-field !py-2 !text-xs">
+                    <option value="0">Minggu</option>
+                    <option value="1">Senin</option>
+                    <option value="2">Selasa</option>
+                    <option value="3">Rabu</option>
+                    <option value="4">Kamis</option>
+                    <option value="5">Jumat</option>
+                    <option value="6">Sabtu</option>
+                  </select>
+                </div>
+
+                <div id="cron-opt-dom" class="hidden">
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Tanggal ke-berapa setiap bulan?</label>
+                  <input id="cron-val-dom" type="number" min="1" max="31" value="1" oninput="syncCronSchedule()" class="input-field !py-2 !text-xs w-28">
+                </div>
+
+                <div id="cron-opt-time" class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Jam (00–23)</label>
+                    <input id="cron-val-hour" type="number" min="0" max="23" value="2" oninput="syncCronSchedule()" class="input-field !py-2 !text-xs">
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Menit (00–59)</label>
+                    <input id="cron-val-min" type="number" min="0" max="59" value="0" oninput="syncCronSchedule()" class="input-field !py-2 !text-xs">
+                  </div>
+                </div>
+
+                <div id="cron-opt-custom" class="hidden">
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Kode Cron Manual (5 kolom)</label>
+                  <input id="cron-schedule" placeholder="* * * * *" value="0 2 * * *" oninput="onCustomScheduleInput()" class="input-field mono !py-2 !text-xs">
+                  <p class="text-[11px] text-[#718192] mt-1">Urutan: Menit Jam Tanggal Bulan Hari (contoh: <span class="mono">*/10 * * * *</span>)</p>
+                </div>
+
+                <div id="cron-schedule-human" class="text-xs text-[#9FE8D6] bg-[#0D141A] border border-[#1E3330] rounded-lg px-2.5 py-2">
+                  Berjalan setiap hari pukul 02:00
+                </div>
+              </div>
+
+              <!-- Langkah 2: Tugas & Variabel -->
+              <div class="bg-[#11181E] border border-[#25303B] rounded-xl p-3.5 space-y-3">
+                <span class="block text-xs font-semibold text-[#E7EDF2]">2. Tugas Apa yang Dijalankan?</span>
+
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Jenis Tugas</label>
+                  <select id="cron-task-type" onchange="onTaskTypeChange()" class="input-field !py-2 !text-xs">
+                    <option value="db-backup">Backup Database MariaDB (.sql)</option>
+                    <option value="laravel">Jalankan Scheduler Laravel</option>
+                    <option value="script">Jalankan File Script (.sh / .php / .js)</option>
+                    <option value="url">Panggil Link / URL (Webhook)</option>
+                    <option value="custom">Ketik Perintah Terminal Sendiri (Lanjutan)</option>
+                  </select>
+                </div>
+
+                <!-- Variabel Backup DB -->
+                <div id="task-fields-db-backup" class="space-y-2.5">
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1">Nama Database yang Di-backup</label>
+                    <input id="var-db-name" list="cron-db-options" placeholder="contoh: db_toko" oninput="syncCronCommand()" class="input-field mono !py-2 !text-xs">
+                    <datalist id="cron-db-options"></datalist>
+                    <p class="text-[11px] text-[#718192] mt-1">Pilih dari daftar atau ketik nama database Anda.</p>
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1">Simpan File Backup ke Folder</label>
+                    <input id="var-db-dir" value="/var/backups" placeholder="/var/backups" oninput="syncCronCommand()" class="input-field mono !py-2 !text-xs">
+                    <p class="text-[11px] text-[#718192] mt-1">Nama file otomatis diberi tanggal, contoh: <span class="mono">db_toko_2026-12-11.sql</span></p>
+                  </div>
+                </div>
+
+                <!-- Variabel Laravel -->
+                <div id="task-fields-laravel" class="hidden space-y-2.5">
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1">Lokasi Folder Project Laravel</label>
+                    <input id="var-laravel-dir" placeholder="/var/www/project-laravel" oninput="syncCronCommand()" class="input-field mono !py-2 !text-xs">
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1">Perintah PHP</label>
+                    <input id="var-laravel-php" value="php" placeholder="php atau /usr/bin/php8.2" oninput="syncCronCommand()" class="input-field mono !py-2 !text-xs">
+                  </div>
+                </div>
+
+                <!-- Variabel File Script -->
+                <div id="task-fields-script" class="hidden space-y-2.5">
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1">Bahasa / Program</label>
+                    <select id="var-script-runner" onchange="syncCronCommand()" class="input-field !py-2 !text-xs">
+                      <option value="bash">Bash Script (.sh)</option>
+                      <option value="php">PHP Script (.php)</option>
+                      <option value="node">Node.js Script (.js)</option>
+                      <option value="python3">Python Script (.py)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1">Lokasi Lengkap File Script</label>
+                    <input id="var-script-path" placeholder="/var/www/scripts/tugas.sh" oninput="syncCronCommand()" class="input-field mono !py-2 !text-xs">
+                  </div>
+                </div>
+
+                <!-- Variabel URL / Webhook -->
+                <div id="task-fields-url" class="hidden space-y-2.5">
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1">Alamat URL / Webhook</label>
+                    <input id="var-url-target" placeholder="https://domainanda.com/cron/jalankan" oninput="syncCronCommand()" class="input-field mono !py-2 !text-xs">
+                  </div>
+                </div>
+
+                <!-- Perintah Manual -->
+                <div id="task-fields-custom" class="hidden space-y-1.5">
+                  <label class="block text-xs text-[#8B99A7]">Perintah Terminal</label>
+                  <input id="cron-command" placeholder="contoh: php /var/www/app/artisan schedule:run >> /dev/null 2>&1" oninput="updateCommandPreview()" class="input-field mono !py-2 !text-xs">
+                </div>
+
+                <div class="bg-[#0A0F13] border border-[#1F2A33] rounded-lg px-2.5 py-2">
+                  <div class="text-[10px] uppercase tracking-wider text-[#718192] mb-1">Pratinjau Perintah Server</div>
+                  <div id="cron-command-preview" class="mono text-[11px] text-[#9AA8B6] break-all">-</div>
+                </div>
+              </div>
+
+              <!-- Langkah 3: Nama / Catatan -->
+              <div>
+                <label class="block text-xs text-[#8B99A7] mb-1.5">Nama / Catatan Tugas (opsional)</label>
+                <input id="cron-comment" placeholder="Contoh: Backup database toko setiap malam" class="input-field !text-[12px]">
+              </div>
+
+              <label class="inline-flex items-center gap-2 text-xs text-[#C7D3DF] cursor-pointer">
+                <input type="checkbox" id="cron-enabled" checked class="accent-[#3DD6B3]">
+                <span>Langsung aktifkan jadwal ini</span>
+              </label>
+
+              <button onclick="saveCronJob()" class="btn btn-primary w-full justify-center">Simpan Jadwal</button>
+            </div>
+
+            <!-- Daftar Cron Jobs -->
+            <div class="xl:col-span-7 card p-4 sm:p-5 flex flex-col min-w-0">
+              <div class="flex items-center justify-between gap-3 mb-4">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Daftar Jadwal Aktif</h3>
+                  <p class="text-xs text-[#7E8D9C] mt-1">Kelola, aktifkan sementara, atau ubah tugas terjadwal Anda.</p>
+                </div>
+                <span id="cron-count-badge" class="badge badge-off">0</span>
+              </div>
+              <div id="cron-list" class="space-y-2.5 overflow-y-auto pr-1 max-h-[640px]"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/cron.js?v=2"></script>
+</body>
+</html>

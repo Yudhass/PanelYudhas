@@ -4,6 +4,7 @@ const path = require('path');
 const multer = require('multer');
 const AdmZip = require('adm-zip');
 const { readPanelSettings } = require('./settings');
+const { execFile } = require('child_process');
 const router = express.Router();
 
 const upload = multer({ dest: '/tmp/yudha-panel-uploads/' });
@@ -56,17 +57,20 @@ router.get('/list', (req, res) => {
       const fullPath = path.join(targetDir, entry.name);
       let size = 0;
       let mtime = null;
+      let mode = '';
       try {
         const stat = fs.statSync(fullPath);
         size = stat.size;
         mtime = stat.mtime;
+        mode = (stat.mode & 0o777).toString(8).padStart(3, '0');
       } catch {}
       return {
         name: entry.name,
         path: fullPath,
         isDirectory: entry.isDirectory(),
         size,
-        mtime
+        mtime,
+        mode
       };
     }).sort((a, b) => Number(b.isDirectory) - Number(a.isDirectory) || a.name.localeCompare(b.name));
 
@@ -86,7 +90,7 @@ router.get('/read', (req, res) => {
   try {
     const stat = fs.statSync(filePath);
     if (stat.isDirectory()) return res.status(400).json({ error: 'Target adalah direktori' });
-    if (stat.size > 5 * 1024 * 1024) return res.status(400).json({ error: 'File lebih besar dari 5MB' });
+    if (stat.size > 5 * 1024 * 1024) return res.json({ tooLarge: true, size: stat.size, path: filePath, name: path.basename(filePath), error: 'File lebih besar dari 5MB' });
     const content = fs.readFileSync(filePath, 'utf8');
     res.json({ path: filePath, name: path.basename(filePath), content });
   } catch (err) {
@@ -368,6 +372,206 @@ router.get('/download', (req, res) => {
   const filePath = path.resolve(req.query.path || '');
   if (!fs.existsSync(filePath)) return res.status(404).send('Not found');
   res.download(filePath);
+});
+
+
+function getUniqueCopyPath(destDir, baseName) {
+  let candidate = path.join(destDir, baseName);
+  if (!fs.existsSync(candidate)) return candidate;
+  const ext = path.extname(baseName);
+  const stem = ext ? baseName.slice(0, -ext.length) : baseName;
+  let idx = 1;
+  while (true) {
+    const suffix = idx === 1 ? '_copy' : `_copy_${idx}`;
+    candidate = path.join(destDir, `${stem}${suffix}${ext}`);
+    if (!fs.existsSync(candidate)) return candidate;
+    idx++;
+  }
+}
+
+router.post('/copy', (req, res) => {
+  const { sourcePaths, destDir } = req.body || {};
+  if (!Array.isArray(sourcePaths) || !sourcePaths.length) {
+    return res.status(400).json({ error: 'Pilih minimal satu berkas atau folder' });
+  }
+  if (!destDir || !String(destDir).trim()) {
+    return res.status(400).json({ error: 'Direktori tujuan wajib diisi' });
+  }
+
+  const resolvedDestDir = path.resolve(String(destDir).trim());
+  try {
+    fs.mkdirSync(resolvedDestDir, { recursive: true });
+    let copiedCount = 0;
+
+    for (const rawSrc of sourcePaths) {
+      if (!rawSrc) continue;
+      const resolvedSrc = path.resolve(rawSrc);
+      if (!fs.existsSync(resolvedSrc)) continue;
+
+      if (resolvedDestDir === resolvedSrc || resolvedDestDir.startsWith(resolvedSrc + path.sep)) {
+        return res.status(400).json({ error: `Tidak dapat menyalin ${path.basename(resolvedSrc)} ke dalam dirinya sendiri` });
+      }
+
+      const targetPath = getUniqueCopyPath(resolvedDestDir, path.basename(resolvedSrc));
+      fs.cpSync(resolvedSrc, targetPath, { recursive: true });
+      copiedCount++;
+    }
+
+    res.json({ success: true, copiedCount });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+function chmodRecursiveSync(targetPath, modeInt) {
+  fs.chmodSync(targetPath, modeInt);
+  const stat = fs.statSync(targetPath);
+  if (stat.isDirectory()) {
+    for (const entry of fs.readdirSync(targetPath)) {
+      chmodRecursiveSync(path.join(targetPath, entry), modeInt);
+    }
+  }
+}
+
+router.post('/chmod', (req, res) => {
+  const { targetPath, targetPaths, mode, recursive } = req.body || {};
+  const list = Array.isArray(targetPaths) && targetPaths.length ? targetPaths : (targetPath ? [targetPath] : []);
+  const cleanMode = String(mode || '').trim();
+  if (!list.length) return res.status(400).json({ error: 'Pilih minimal satu berkas atau folder' });
+  if (!/^[0-7]{3,4}$/.test(cleanMode)) return res.status(400).json({ error: 'Format permission tidak valid (gunakan oktal, misal 755 atau 644)' });
+
+  const modeInt = parseInt(cleanMode, 8);
+  try {
+    let updatedCount = 0;
+    for (const rawPath of list) {
+      if (!rawPath) continue;
+      const resolved = path.resolve(rawPath);
+      if (!fs.existsSync(resolved)) continue;
+      if (recursive) {
+        chmodRecursiveSync(resolved, modeInt);
+      } else {
+        fs.chmodSync(resolved, modeInt);
+      }
+      updatedCount++;
+    }
+    res.json({ success: true, updatedCount });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/chown', (req, res) => {
+  const { targetPath, targetPaths, owner, group, recursive } = req.body || {};
+  const list = Array.isArray(targetPaths) && targetPaths.length ? targetPaths : (targetPath ? [targetPath] : []);
+  const cleanOwner = String(owner || '').trim();
+  const cleanGroup = String(group || '').trim();
+  if (!list.length) return res.status(400).json({ error: 'Pilih minimal satu berkas atau folder' });
+  if (!cleanOwner || !/^[a-zA-Z0-9_.-]+$/.test(cleanOwner)) {
+    return res.status(400).json({ error: 'Nama owner tidak valid' });
+  }
+  if (cleanGroup && !/^[a-zA-Z0-9_.-]+$/.test(cleanGroup)) {
+    return res.status(400).json({ error: 'Nama group tidak valid' });
+  }
+
+  const ownerSpec = cleanGroup ? `${cleanOwner}:${cleanGroup}` : cleanOwner;
+  const resolvedList = list.map((p) => path.resolve(p)).filter((p) => fs.existsSync(p));
+  if (!resolvedList.length) return res.status(404).json({ error: 'Berkas atau folder tidak ditemukan' });
+
+  const args = [];
+  if (recursive) args.push('-R');
+  args.push(ownerSpec, ...resolvedList);
+
+  execFile('chown', args, (err, stdout, stderr) => {
+    if (err) return res.status(500).json({ error: stderr?.trim() || err.message });
+    res.json({ success: true, updatedCount: resolvedList.length });
+  });
+});
+
+router.post('/download-zip', (req, res) => {
+  let targetPaths = req.body?.targetPaths;
+  if (typeof targetPaths === 'string') {
+    try { targetPaths = JSON.parse(targetPaths); } catch {}
+  }
+  if (!Array.isArray(targetPaths) || !targetPaths.length) {
+    return res.status(400).json({ error: 'Pilih minimal satu berkas atau folder' });
+  }
+
+  try {
+    const zip = new AdmZip();
+    let count = 0;
+    for (const rawPath of targetPaths) {
+      if (!rawPath) continue;
+      const resolved = path.resolve(rawPath);
+      if (!fs.existsSync(resolved)) continue;
+      const stat = fs.statSync(resolved);
+      if (stat.isDirectory()) {
+        zip.addLocalFolder(resolved, path.basename(resolved));
+      } else {
+        zip.addLocalFile(resolved);
+      }
+      count++;
+    }
+    if (!count) return res.status(404).json({ error: 'Berkas atau folder tidak ditemukan' });
+
+    const buf = zip.toBuffer();
+    const filename = targetPaths.length === 1 ? `${path.basename(path.resolve(targetPaths[0]))}.zip` : 'yudhapanel-files.zip';
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename.replace(/"/g, '')}"`);
+    res.send(buf);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/raw', (req, res) => {
+  const filePath = path.resolve(req.query.path || '');
+  if (!fs.existsSync(filePath)) return res.status(404).send('Not found');
+  try {
+    const stat = fs.statSync(filePath);
+    if (stat.isDirectory()) return res.status(400).send('Target adalah direktori');
+    res.sendFile(filePath);
+  } catch (err) {
+    res.status(500).send(err.message);
+  }
+});
+
+router.get('/tail', (req, res) => {
+  const filePath = path.resolve(req.query.path || '');
+  const maxLines = Math.min(Math.max(parseInt(req.query.lines, 10) || 200, 10), 2000);
+  if (!fs.existsSync(filePath)) return res.status(404).json({ error: 'File tidak ditemukan' });
+
+  try {
+    const stat = fs.statSync(filePath);
+    if (stat.isDirectory()) return res.status(400).json({ error: 'Target adalah direktori' });
+    if (stat.size === 0) return res.json({ path: filePath, name: path.basename(filePath), size: 0, lines: maxLines, content: '' });
+
+    const chunkSize = 64 * 1024;
+    const fd = fs.openSync(filePath, 'r');
+    let content = '';
+    try {
+      let position = stat.size;
+      const chunks = [];
+      let newlineCount = 0;
+      while (position > 0 && newlineCount <= maxLines) {
+        const readLen = Math.min(chunkSize, position);
+        position -= readLen;
+        const buf = Buffer.allocUnsafe(readLen);
+        fs.readSync(fd, buf, 0, readLen, position);
+        chunks.unshift(buf);
+        for (let i = 0; i < readLen; i++) {
+          if (buf[i] === 10) newlineCount++;
+        }
+        if (chunks.reduce((a, b) => a + b.length, 0) > 4 * 1024 * 1024) break;
+      }
+      const text = Buffer.concat(chunks).toString('utf8');
+      content = text.split(/\r?\n/).slice(-maxLines).join('\n');
+    } finally {
+      fs.closeSync(fd);
+    }
+    res.json({ path: filePath, name: path.basename(filePath), size: stat.size, lines: maxLines, content });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 module.exports = router;

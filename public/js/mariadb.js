@@ -102,6 +102,15 @@ async function loadMariadb() {
     grantOptions.innerHTML = dbs.map(db => `<option value="${escapeHtml(db)}"></option>`).join('');
   }
 
+  const importDbSel = document.getElementById('db-import-target');
+  if (importDbSel) {
+    const prevImp = importDbSel.value;
+    importDbSel.innerHTML = dbs.length
+      ? dbs.map(db => `<option value="${escapeHtml(db)}">${escapeHtml(db)}</option>`).join('')
+      : '<option value="">(Belum ada database)</option>';
+    if (prevImp && dbs.includes(prevImp)) importDbSel.value = prevImp;
+  }
+
   const grantDbSel = document.getElementById('grant-db');
   if (grantDbSel) {
     const prevDb = grantDbSel.value;
@@ -132,7 +141,10 @@ async function loadMariadb() {
           <div class="text-[11px] text-[#718192] mt-0.5">Database</div>
         </div>
       </div>
-      <button onclick="dropDb('${escapeJs(db)}')" class="btn btn-danger btn-sm !px-2.5">Hapus</button>
+      <div class="flex items-center gap-1.5">
+        <a href="/api/mariadb/export?db=${encodeURIComponent(db)}" class="btn btn-secondary btn-sm !px-2.5">Export .sql</a>
+        <button onclick="dropDb('${escapeJs(db)}')" class="btn btn-danger btn-sm !px-2.5">Hapus</button>
+      </div>
     </div>`).join('') || '<div class="text-sm text-[#7E8D9C] py-6 text-center border border-dashed border-[#2A3440] rounded-lg">Belum ada database.</div>';
 
   document.getElementById('db-user-list').innerHTML = users.map(u => `
@@ -355,3 +367,27 @@ async function runSql() {
 document.addEventListener('DOMContentLoaded', () => {
   loadMariadb();
 });
+
+async function importDbSql() {
+  const dbName = document.getElementById('db-import-target')?.value;
+  const fileInput = document.getElementById('db-import-file');
+  const file = fileInput?.files?.[0];
+  if (!dbName) return uiToast('Pilih database tujuan terlebih dahulu', 'warn');
+  if (!file) return uiToast('Pilih file .sql terlebih dahulu', 'warn');
+
+  const formData = new FormData();
+  formData.append('dbName', dbName);
+  formData.append('sqlFile', file);
+
+  showLoading(`Mengimpor SQL ke ${dbName}...`);
+  try {
+    const res = await fetch('/api/mariadb/import', { method: 'POST', body: formData });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error) return uiToast(data.error || 'Import SQL gagal', 'error');
+    fileInput.value = '';
+    uiToast(`File SQL berhasil diimpor ke ${dbName}`, 'success');
+    await loadMariadb();
+  } finally {
+    hideLoading();
+  }
+}

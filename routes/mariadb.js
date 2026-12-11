@@ -1,7 +1,14 @@
 const express = require('express');
 const mysql = require('mysql2/promise');
 const fs = require('fs');
+const path = require('path');
+const multer = require('multer');
+const { spawn } = require('child_process');
 const router = express.Router();
+const sqlUpload = multer({ dest: '/tmp/yudha-panel-sql/' });
+
+const SYSTEM_DBS = ['information_schema', 'mysql', 'performance_schema', 'sys'];
+const PROTECTED_DB_USERS = ['mariadb.sys', 'mysql.sys', 'mysql.infoschema', 'mysql.session'];
 
 const SYSTEM_DBS = ['information_schema', 'mysql', 'performance_schema', 'sys'];
 const PROTECTED_DB_USERS = ['mariadb.sys', 'mysql.sys', 'mysql.infoschema', 'mysql.session'];
@@ -269,6 +276,84 @@ router.post('/query', async (req, res) => {
   } finally {
     if (conn) await conn.end();
   }
+});
+
+
+function buildMysqlCliConfig() {
+  const args = [];
+  const socketPath = process.env.DB_SOCKET;
+  if (socketPath && fs.existsSync(socketPath)) {
+    args.push(`--socket=${socketPath}`);
+  } else {
+    args.push(`--host=${process.env.DB_HOST || '127.0.0.1'}`);
+    args.push(`--port=${Number(process.env.DB_PORT || 3306)}`);
+  }
+  args.push(`--user=${process.env.DB_ROOT_USER || 'root'}`);
+  const env = { ...process.env };
+  if (process.env.DB_ROOT_PASS) env.MYSQL_PWD = process.env.DB_ROOT_PASS;
+  return { args, env };
+}
+
+router.get('/export', (req, res) => {
+  const dbName = String(req.query.db || '').trim();
+  if (!/^[a-zA-Z0-9_]+$/.test(dbName) || SYSTEM_DBS.includes(dbName.toLowerCase())) {
+    return res.status(400).json({ error: 'Nama database tidak valid' });
+  }
+
+  const { args, env } = buildMysqlCliConfig();
+  const dumpArgs = [...args, '--single-transaction', '--routines', '--triggers', dbName];
+  const proc = spawn('mysqldump', dumpArgs, { env });
+
+  const dateTag = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  res.setHeader('Content-Type', 'application/sql; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${dbName}-${dateTag}.sql"`);
+
+  let stderr = '';
+  proc.stderr.on('data', (d) => { stderr += d.toString(); });
+  proc.stdout.pipe(res);
+  proc.on('error', (err) => {
+    if (!res.headersSent) res.status(500).json({ error: err.message });
+  });
+  proc.on('close', (code) => {
+    if (code !== 0 && !res.headersSent) {
+      res.status(500).json({ error: stderr.trim() || `mysqldump gagal (kode ${code})` });
+    }
+  });
+});
+
+router.post('/import', sqlUpload.single('sqlFile'), (req, res) => {
+  const dbName = String(req.body?.dbName || '').trim();
+  const file = req.file;
+  const cleanup = () => {
+    try { if (file && file.path && fs.existsSync(file.path)) fs.unlinkSync(file.path); } catch {}
+  };
+
+  if (!file) return res.status(400).json({ error: 'File .sql wajib dipilih' });
+  if (!/^[a-zA-Z0-9_]+$/.test(dbName) || SYSTEM_DBS.includes(dbName.toLowerCase())) {
+    cleanup();
+    return res.status(400).json({ error: 'Nama database tujuan tidak valid' });
+  }
+
+  const { args, env } = buildMysqlCliConfig();
+  const proc = spawn('mysql', [...args, dbName], { env });
+  let stderr = '';
+  proc.stderr.on('data', (d) => { stderr += d.toString(); });
+
+  const stream = fs.createReadStream(file.path);
+  stream.on('error', (err) => {
+    cleanup();
+    res.status(500).json({ error: err.message });
+  });
+  proc.on('error', (err) => {
+    cleanup();
+    res.status(500).json({ error: err.message });
+  });
+  proc.on('close', (code) => {
+    cleanup();
+    if (code !== 0) return res.status(500).json({ error: stderr.trim() || `Import SQL gagal (kode ${code})` });
+    res.json({ success: true });
+  });
+  stream.pipe(proc.stdin);
 });
 
 module.exports = router;

@@ -107,6 +107,18 @@
           </a>
         </nav>
 
+        <div class="group-label">Backup</div>
+        <nav class="space-y-1">
+          <a href="/backup-sc" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></svg>
+            <span>Backup SC</span>
+          </a>
+          <a href="/backup-db" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="12" cy="5.5" rx="6.5" ry="2.5"/><path d="M5.5 5.5v7c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-7"/><path d="M12 15v6m0 0-3-3m3 3 3-3"/></svg>
+            <span>Backup Database</span>
+          </a>
+        </nav>
+
         <div class="group-label">Runtime</div>
         <nav class="space-y-1">
           <a href="/pm2" class="nav-btn">
@@ -124,6 +136,14 @@
           <a href="/terminal" class="nav-btn">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4.5 6.5 9 11l-4.5 4.5M11 16.5h8.5"/><rect x="3" y="4" width="18" height="16" rx="2.5"/></svg>
             <span>Terminal & SSH</span>
+          </a>
+          <a href="/cron" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 3h6"/></svg>
+            <span>Cron Jobs</span>
+          </a>
+          <a href="/logs" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2"/></svg>
+            <span>Log Viewer</span>
           </a>
           <a href="/settings" class="nav-btn">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
@@ -191,8 +211,11 @@
                 <span id="fm-bulk-count" class="text-xs text-[#DDEFE9] font-medium">0 dipilih</span>
                 <div class="flex flex-wrap items-center gap-1.5">
                   <button onclick="clearFileSelection()" class="btn btn-ghost btn-sm !py-1 !px-2.5 !text-xs">Batal</button>
-                  <button onclick="moveSelectedItems()" class="btn btn-secondary btn-sm !py-1 !px-2.5 !text-xs">Pindahkan</button>
+                  <button onclick="moveSelectedItems('move')" class="btn btn-secondary btn-sm !py-1 !px-2.5 !text-xs">Pindahkan</button>
+                  <button onclick="moveSelectedItems('copy')" class="btn btn-secondary btn-sm !py-1 !px-2.5 !text-xs">Salin</button>
                   <button onclick="zipSelectedItems()" class="btn btn-secondary btn-sm !py-1 !px-2.5 !text-xs">Zip File</button>
+                  <button onclick="downloadSelectedZip()" class="btn btn-secondary btn-sm !py-1 !px-2.5 !text-xs">Unduh ZIP</button>
+                  <button onclick="openPermModal()" class="btn btn-secondary btn-sm !py-1 !px-2.5 !text-xs">Permission</button>
                   <button onclick="deleteSelectedItems()" class="btn btn-danger btn-sm !py-1 !px-2.5 !text-xs">Hapus berkas</button>
                 </div>
               </div>
@@ -210,6 +233,17 @@
                   <input type="checkbox" id="fm-select-all" onchange="toggleSelectAllFiles(this.checked)" class="fm-cb">
                   <span>Pilih semua</span>
                 </label>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 mb-2.5">
+                <input id="fm-search-input" type="text" placeholder="Cari file / folder..." oninput="applyFileFilterAndSort()" class="input-field !py-1.5 !text-xs flex-1 min-w-[140px]">
+                <select id="fm-sort-select" onchange="applyFileFilterAndSort()" class="input-field !w-auto !py-1.5 !pr-7 !text-xs">
+                  <option value="name-asc">Nama (A-Z)</option>
+                  <option value="name-desc">Nama (Z-A)</option>
+                  <option value="size-desc">Ukuran (Terbesar)</option>
+                  <option value="size-asc">Ukuran (Terkecil)</option>
+                  <option value="date-desc">Tanggal (Terbaru)</option>
+                  <option value="date-asc">Tanggal (Terlama)</option>
+                </select>
               </div>
               <div id="fm-upload-progress" class="fm-upload-progress hidden">
                 <div class="flex items-center justify-between gap-2 text-xs mb-1.5">
@@ -247,10 +281,30 @@
                     <option value="nginx">Nginx</option>
                     <option value="sql">SQL</option>
                   </select>
-                  <button onclick="saveEditedFile()" class="btn btn-primary btn-sm">Simpan</button>
+                  <button onclick="openCurrentFileAsTail()" id="fm-tail-btn" class="btn btn-secondary btn-sm hidden">Mode Tail</button>
+                  <button onclick="saveEditedFile()" id="fm-save-btn" class="btn btn-primary btn-sm">Simpan</button>
                 </div>
               </div>
               <div id="ace-editor" class="flex-1 w-full rounded-lg overflow-hidden border border-[#24303A]"></div>
+              <div id="fm-image-preview" class="hidden flex-1 w-full rounded-lg border border-[#24303A] bg-[#0B1014] flex flex-col items-center justify-center p-4 overflow-auto gap-3">
+                <img id="fm-preview-img" src="" alt="Preview" class="max-w-full max-h-[54vh] object-contain rounded border border-[#24303A]">
+                <div id="fm-preview-meta" class="text-xs text-[#8B99A7] mono"></div>
+              </div>
+              <div id="fm-tail-viewer" class="hidden flex-1 w-full flex flex-col gap-2 min-h-0">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="badge badge-warn">Mode Tail (Read-Only)</span>
+                    <select id="fm-tail-lines" onchange="reloadTailViewer()" class="input-field !w-auto !py-1 !px-2 !text-xs">
+                      <option value="100">100 baris</option>
+                      <option value="200" selected>200 baris</option>
+                      <option value="500">500 baris</option>
+                      <option value="1000">1000 baris</option>
+                    </select>
+                  </div>
+                  <button onclick="reloadTailViewer()" class="btn btn-secondary btn-sm !py-1 !text-xs">Refresh Tail</button>
+                </div>
+                <pre id="fm-tail-content" class="flex-1 w-full mono text-[12px] leading-relaxed text-[#D7E2EC] bg-[#0A0F13] border border-[#24303A] rounded-lg p-3 overflow-auto whitespace-pre-wrap break-all"></pre>
+              </div>
               <div class="mt-2 text-[11px] text-[#718192]">Pintasan: Ctrl+S untuk menyimpan.</div>
             </div>
           </div>
@@ -282,7 +336,7 @@
     <div class="yp-modal fm-move-modal">
       <div class="flex items-start justify-between gap-3 mb-3">
         <div>
-          <h3 class="text-[15px] font-semibold text-[#F1F5F8]">Pindahkan Berkas Terpilih</h3>
+          <h3 id="fm-move-title" class="text-[15px] font-semibold text-[#F1F5F8]">Pindahkan Berkas Terpilih</h3>
           <p id="fm-move-subtitle" class="text-xs text-[#8B99A7] mt-0.5">Pilih folder tujuan dari tree atau ketik path langsung.</p>
         </div>
         <button onclick="closeMoveModal()" class="btn btn-ghost btn-sm !p-1.5" aria-label="Tutup">
@@ -305,12 +359,68 @@
 
       <div class="flex items-center justify-end gap-2 mt-4 pt-3 border-t border-[#26313C]">
         <button type="button" onclick="closeMoveModal()" class="btn btn-ghost btn-sm">Batal</button>
-        <button type="button" onclick="confirmMoveSelected()" class="btn btn-primary btn-sm">Pindahkan ke Sini</button>
+        <button type="button" id="fm-move-confirm-btn" onclick="confirmMoveSelected()" class="btn btn-primary btn-sm">Pindahkan ke Sini</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Permission & Owner Modal -->
+  <div id="fm-perm-modal" class="fm-move-backdrop" onclick="if(event.target===this) closePermModal()">
+    <div class="yp-modal fm-move-modal">
+      <div class="flex items-start justify-between gap-3 mb-3">
+        <div>
+          <h3 class="text-[15px] font-semibold text-[#F1F5F8]">Ubah Permission & Owner</h3>
+          <p id="fm-perm-subtitle" class="text-xs text-[#8B99A7] mt-0.5">Atur chmod dan chown untuk item terpilih.</p>
+        </div>
+        <button onclick="closePermModal()" class="btn btn-ghost btn-sm !p-1.5" aria-label="Tutup">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <div class="bg-[#11181E] border border-[#26313C] rounded-lg p-3 space-y-2.5">
+          <div class="text-xs font-medium text-[#E7EDF2]">Permission (chmod)</div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="document.getElementById('fm-perm-mode').value='755'" class="btn btn-secondary btn-sm !py-1 !px-2 !text-[11px] mono">755 (Folder/Exec)</button>
+            <button type="button" onclick="document.getElementById('fm-perm-mode').value='644'" class="btn btn-secondary btn-sm !py-1 !px-2 !text-[11px] mono">644 (File Standar)</button>
+            <button type="button" onclick="document.getElementById('fm-perm-mode').value='775'" class="btn btn-secondary btn-sm !py-1 !px-2 !text-[11px] mono">775 (Laravel Storage)</button>
+            <button type="button" onclick="document.getElementById('fm-perm-mode').value='600'" class="btn btn-secondary btn-sm !py-1 !px-2 !text-[11px] mono">600 (Privat)</button>
+          </div>
+          <div class="flex gap-2">
+            <input id="fm-perm-mode" value="755" placeholder="755" class="input-field mono !py-2 !text-xs flex-1">
+            <button type="button" onclick="applyChmodSelected()" class="btn btn-primary btn-sm shrink-0">Terapkan chmod</button>
+          </div>
+        </div>
+
+        <div class="bg-[#11181E] border border-[#26313C] rounded-lg p-3 space-y-2.5">
+          <div class="text-xs font-medium text-[#E7EDF2]">Ownership (chown)</div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="setChownPreset('www-data', 'www-data')" class="btn btn-secondary btn-sm !py-1 !px-2 !text-[11px] mono">www-data:www-data</button>
+            <button type="button" onclick="setChownPreset('root', 'root')" class="btn btn-secondary btn-sm !py-1 !px-2 !text-[11px] mono">root:root</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="fm-perm-owner" value="www-data" placeholder="Owner (misal: www-data)" class="input-field mono !py-2 !text-xs">
+            <input id="fm-perm-group" value="www-data" placeholder="Group (opsional)" class="input-field mono !py-2 !text-xs">
+          </div>
+          <div class="flex justify-end">
+            <button type="button" onclick="applyChownSelected()" class="btn btn-secondary btn-sm">Terapkan chown</button>
+          </div>
+        </div>
+
+        <label class="inline-flex items-center gap-2 text-xs text-[#C7D3DF] cursor-pointer">
+          <input type="checkbox" id="fm-perm-recursive" class="accent-[#3DD6B3]">
+          <span>Terapkan secara rekursif ke semua isi subfolder</span>
+        </label>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 mt-4 pt-3 border-t border-[#26313C]">
+        <button type="button" onclick="closePermModal()" class="btn btn-ghost btn-sm">Tutup</button>
       </div>
     </div>
   </div>
 
   <script src="/js/common.js"></script>
-  <script src="/js/files.js?v=5"></script>
+  <script src="/js/files.js?v=6"></script>
 </body>
 </html>

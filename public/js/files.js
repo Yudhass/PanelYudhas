@@ -9,6 +9,8 @@ let fmTerminalOpen = false;
 let fmTerminalCwd = '';
 
 let moveSourcePaths = [];
+let moveModalMode = 'move';
+let currentDirItems = [];
 let moveTreeExpanded = new Set(['/']);
 let moveTreeCache = {};
 
@@ -21,6 +23,17 @@ aceEditor.commands.addCommand({
   bindKey: { win: 'Ctrl-S', mac: 'Command-S' },
   exec: () => saveEditedFile()
 });
+
+function formatShortDate(iso) {
+  if (!iso) return '';
+  try {
+    const d = new Date(iso);
+    return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }) + ' ' +
+      d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
+  } catch {
+    return '';
+  }
+}
 
 function formatSize(bytes) {
   if (bytes === 0 || bytes === undefined || bytes === null) return '';
@@ -39,19 +52,43 @@ async function loadFiles(dirPath) {
   currentParentPath = data.parentPath;
   renderPins(data.currentPath);
 
+  currentDirItems = Array.isArray(data.items) ? data.items : [];
+  applyFileFilterAndSort();
+}
+
+function applyFileFilterAndSort() {
   const listEl = document.getElementById('fm-list');
-  if (!data.items.length) {
-    listEl.innerHTML = '<div class="text-sm text-[#7E8D9C] py-6 text-center">Folder ini kosong.</div>';
+  if (!listEl) return;
+  const query = (document.getElementById('fm-search-input')?.value || '').trim().toLowerCase();
+  const sortMode = document.getElementById('fm-sort-select')?.value || 'name-asc';
+
+  let items = currentDirItems.filter(item => !query || item.name.toLowerCase().includes(query));
+  items.sort((a, b) => {
+    if (a.isDirectory !== b.isDirectory) return Number(b.isDirectory) - Number(a.isDirectory);
+    if (sortMode === 'name-desc') return b.name.localeCompare(a.name);
+    if (sortMode === 'size-desc') return (b.size || 0) - (a.size || 0);
+    if (sortMode === 'size-asc') return (a.size || 0) - (b.size || 0);
+    if (sortMode === 'date-desc') return new Date(b.mtime || 0) - new Date(a.mtime || 0);
+    if (sortMode === 'date-asc') return new Date(a.mtime || 0) - new Date(b.mtime || 0);
+    return a.name.localeCompare(b.name);
+  });
+
+  if (!items.length) {
+    listEl.innerHTML = `<div class="text-sm text-[#7E8D9C] py-6 text-center">${query ? 'Tidak ada berkas yang cocok dengan pencarian.' : 'Folder ini kosong.'}</div>`;
     updateSelectionBar();
     return;
   }
-  listEl.innerHTML = data.items.map(item => {
+
+  listEl.innerHTML = items.map(item => {
     const safePath = escapeJs(item.path);
     const safeName = escapeHtml(item.name);
     const icon = item.isDirectory
       ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3DD6B3" stroke-width="1.6"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l1.8 2H19.5A1.5 1.5 0 0 1 21 9.5v7a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5v-9Z"/></svg>'
       : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA8B6" stroke-width="1.6"><path d="M7 3.75h6.2L18 8.6v11.65H7z"/><path d="M13 3.75V8.8h5"/></svg>';
-    const meta = item.isDirectory ? 'Folder' : formatSize(item.size);
+    const metaParts = [item.isDirectory ? 'Folder' : formatSize(item.size)];
+    if (item.mtime) metaParts.push(formatShortDate(item.mtime));
+    if (item.mode) metaParts.push(item.mode);
+    const meta = metaParts.filter(Boolean).join(' • ');
     const openAction = item.isDirectory ? `loadFiles('${safePath}')` : `openFileInEditor('${safePath}')`;
     const unzipBtn = item.name.endsWith('.zip')
       ? `<button onclick="extractZip('${safePath}')" class="fm-icon-btn warn" title="Unzip" aria-label="Unzip"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/></svg></button>`
@@ -244,16 +281,26 @@ async function createSubfolderInMoveTree() {
   await selectMoveTarget(newPath);
 }
 
-async function moveSelectedItems() {
+async function moveSelectedItems(mode = 'move') {
   const checked = Array.from(document.querySelectorAll('.fm-select-cb:checked'));
   if (!checked.length) return;
 
+  moveModalMode = mode === 'copy' ? 'copy' : 'move';
   moveSourcePaths = checked.map(cb => cb.dataset.path);
   const currentDir = document.getElementById('fm-current-path').value || '/var/www';
-  const defaultDest = currentParentPath || currentDir;
+  const defaultDest = moveModalMode === 'copy' ? currentDir : (currentParentPath || currentDir);
+
+  const titleEl = document.getElementById('fm-move-title');
+  if (titleEl) titleEl.textContent = moveModalMode === 'copy' ? 'Salin Berkas Terpilih' : 'Pindahkan Berkas Terpilih';
+  const confirmBtn = document.getElementById('fm-move-confirm-btn');
+  if (confirmBtn) confirmBtn.textContent = moveModalMode === 'copy' ? 'Salin ke Sini' : 'Pindahkan ke Sini';
 
   const subtitle = document.getElementById('fm-move-subtitle');
-  if (subtitle) subtitle.textContent = `Pilih folder tujuan untuk memindahkan ${moveSourcePaths.length} item terpilih:`;
+  if (subtitle) {
+    subtitle.textContent = moveModalMode === 'copy'
+      ? `Pilih folder tujuan untuk menyalin ${moveSourcePaths.length} item terpilih (jika di folder sama akan dibuat salinan):`
+      : `Pilih folder tujuan untuk memindahkan ${moveSourcePaths.length} item terpilih:`;
+  }
 
   const destInput = document.getElementById('fm-move-dest');
   if (destInput) destInput.value = defaultDest;
@@ -283,28 +330,172 @@ async function confirmMoveSelected() {
   const targetDir = (destInput ? destInput.value : '').trim();
 
   if (!targetDir) return uiToast('Folder tujuan wajib diisi', 'warn');
-  if (targetDir.replace(/\/+$/, '') === currentDir.replace(/\/+$/, '')) {
+  if (moveModalMode === 'move' && targetDir.replace(/\/+$/, '') === currentDir.replace(/\/+$/, '')) {
     return uiToast('Folder tujuan sama dengan direktori saat ini', 'warn');
   }
 
   closeMoveModal();
-  showLoading('Memindahkan berkas terpilih...');
+  const isCopy = moveModalMode === 'copy';
+  showLoading(isCopy ? 'Menyalin berkas terpilih...' : 'Memindahkan berkas terpilih...');
   try {
-    const res = await fetch('/api/files/move', {
+    const res = await fetch(isCopy ? '/api/files/copy' : '/api/files/move', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sourcePaths: moveSourcePaths, destDir: targetDir })
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok || data.error) return uiToast(data.error || 'Gagal memindahkan berkas', 'error');
+    if (!res.ok || data.error) return uiToast(data.error || (isCopy ? 'Gagal menyalin berkas' : 'Gagal memindahkan berkas'), 'error');
 
-    if (currentOpenFile && moveSourcePaths.some(p => currentOpenFile === p || currentOpenFile.startsWith(p + '/'))) {
+    if (!isCopy && currentOpenFile && moveSourcePaths.some(p => currentOpenFile === p || currentOpenFile.startsWith(p + '/'))) {
       currentOpenFile = '';
       document.getElementById('editor-file-label').textContent = 'Pilih file untuk diedit...';
       aceEditor.setValue('', -1);
     }
 
-    uiToast(`${data.movedCount || moveSourcePaths.length} item dipindahkan ke ${targetDir}`, 'success');
+    const cnt = isCopy ? (data.copiedCount || moveSourcePaths.length) : (data.movedCount || moveSourcePaths.length);
+    uiToast(`${cnt} item ${isCopy ? 'disalin' : 'dipindahkan'} ke ${targetDir}`, 'success');
+    await loadFiles(currentDir);
+  } finally {
+    hideLoading();
+  }
+}
+
+
+async function downloadSelectedZip() {
+  const checked = Array.from(document.querySelectorAll('.fm-select-cb:checked'));
+  if (!checked.length) return;
+  const targetPaths = checked.map(cb => cb.dataset.path);
+
+  showLoading('Menyiapkan unduhan ZIP...');
+  try {
+    const res = await fetch('/api/files/download-zip', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetPaths })
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      return uiToast(errData.error || 'Gagal mengunduh ZIP', 'error');
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const firstBase = targetPaths[0].split('/').filter(Boolean).pop() || 'files';
+    a.download = targetPaths.length === 1 ? `${firstBase}.zip` : 'yudhapanel-files.zip';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    uiToast('Unduhan ZIP dimulai', 'success');
+  } finally {
+    hideLoading();
+  }
+}
+
+function openPermModal() {
+  const checked = Array.from(document.querySelectorAll('.fm-select-cb:checked'));
+  if (!checked.length) return;
+  const sub = document.getElementById('fm-perm-subtitle');
+  if (sub) sub.textContent = `Atur chmod / chown untuk ${checked.length} item terpilih.`;
+  document.getElementById('fm-perm-modal').classList.add('open');
+}
+
+function closePermModal() {
+  document.getElementById('fm-perm-modal').classList.remove('open');
+}
+
+function setChownPreset(owner, group) {
+  document.getElementById('fm-perm-owner').value = owner;
+  document.getElementById('fm-perm-group').value = group;
+}
+
+async function applyChmodSelected() {
+  const checked = Array.from(document.querySelectorAll('.fm-select-cb:checked'));
+  if (!checked.length) return;
+  const targetPaths = checked.map(cb => cb.dataset.path);
+  const mode = (document.getElementById('fm-perm-mode').value || '').trim();
+  const recursive = Boolean(document.getElementById('fm-perm-recursive').checked);
+
+  if (!/^[0-7]{3,4}$/.test(mode)) return uiToast('Format permission tidak valid (misal: 755 atau 644)', 'warn');
+
+  showLoading('Mengubah permission...');
+  try {
+    const res = await fetch('/api/files/chmod', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetPaths, mode, recursive })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error) return uiToast(data.error || 'Gagal mengubah permission', 'error');
+    closePermModal();
+    uiToast(`Permission ${mode} diterapkan ke ${data.updatedCount || targetPaths.length} item`, 'success');
+    await loadFiles(document.getElementById('fm-current-path').value);
+  } finally {
+    hideLoading();
+  }
+}
+
+async function applyChownSelected() {
+  const checked = Array.from(document.querySelectorAll('.fm-select-cb:checked'));
+  if (!checked.length) return;
+  const targetPaths = checked.map(cb => cb.dataset.path);
+  const owner = (document.getElementById('fm-perm-owner').value || '').trim();
+  const group = (document.getElementById('fm-perm-group').value || '').trim();
+  const recursive = Boolean(document.getElementById('fm-perm-recursive').checked);
+
+  if (!owner) return uiToast('Owner wajib diisi', 'warn');
+
+  showLoading('Mengubah ownership...');
+  try {
+    const res = await fetch('/api/files/chown', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetPaths, owner, group, recursive })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error) return uiToast(data.error || 'Gagal mengubah ownership', 'error');
+    closePermModal();
+    uiToast(`Ownership ${owner}${group ? ':' + group : ''} diterapkan`, 'success');
+    await loadFiles(document.getElementById('fm-current-path').value);
+  } finally {
+    hideLoading();
+  }
+}
+
+async function zipSelectedItems() {
+  const checked = Array.from(document.querySelectorAll('.fm-select-cb:checked'));
+  if (!checked.length) return;
+
+  const targetPaths = checked.map(cb => cb.dataset.path);
+  const currentDir = (document.getElementById('fm-current-path').value || '/var/www').trim();
+  const firstBase = targetPaths[0].split('/').filter(Boolean).pop() || 'arsip';
+  const defaultZipName = targetPaths.length === 1 ? `${firstBase}.zip` : 'arsip.zip';
+
+  const rawName = await uiPrompt({
+    title: 'Buat File ZIP',
+    message: `Masukkan nama file ZIP untuk ${targetPaths.length} item terpilih (disimpan di ${currentDir}):`,
+    defaultValue: defaultZipName,
+    placeholder: 'contoh: backup.zip',
+    confirmText: 'Buat ZIP'
+  });
+  if (!rawName || !rawName.trim()) return;
+
+  let zipName = rawName.trim().replace(/[\\/]+/g, '');
+  if (!zipName) return uiToast('Nama file ZIP tidak valid', 'warn');
+  if (!zipName.toLowerCase().endsWith('.zip')) zipName += '.zip';
+
+  showLoading('Mengompres item terpilih ke ZIP...');
+  try {
+    const res = await fetch('/api/files/compress', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetPaths, destDir: currentDir, zipName })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error) return uiToast(data.error || 'Gagal membuat file ZIP', 'error');
+
+    uiToast(`Berhasil membuat ${zipName}`, 'success');
     await loadFiles(currentDir);
   } finally {
     hideLoading();
@@ -408,9 +599,68 @@ function changeEditorMode() {
   aceEditor.session.setMode('ace/mode/' + mode);
 }
 
+function setEditorPaneView(view) {
+  const aceEl = document.getElementById('ace-editor');
+  const imgEl = document.getElementById('fm-image-preview');
+  const tailEl = document.getElementById('fm-tail-viewer');
+  const saveBtn = document.getElementById('fm-save-btn');
+  const modeSel = document.getElementById('editor-mode');
+  const tailBtn = document.getElementById('fm-tail-btn');
+
+  if (aceEl) aceEl.classList.toggle('hidden', view !== 'ace');
+  if (imgEl) imgEl.classList.toggle('hidden', view !== 'image');
+  if (tailEl) tailEl.classList.toggle('hidden', view !== 'tail');
+  if (saveBtn) saveBtn.classList.toggle('hidden', view !== 'ace');
+  if (modeSel) modeSel.classList.toggle('hidden', view !== 'ace');
+  if (tailBtn) tailBtn.classList.toggle('hidden', view !== 'ace' || !currentOpenFile);
+}
+
+function isImageFile(filePath) {
+  return /\.(png|jpe?g|gif|webp|svg|ico|bmp)$/i.test(filePath || '');
+}
+
+async function openCurrentFileAsTail() {
+  if (!currentOpenFile) return;
+  await loadTailViewer(currentOpenFile);
+}
+
+async function reloadTailViewer() {
+  if (!currentOpenFile) return;
+  await loadTailViewer(currentOpenFile);
+}
+
+async function loadTailViewer(filePath) {
+  const lines = document.getElementById('fm-tail-lines')?.value || '200';
+  const res = await fetch(`/api/files/tail?path=${encodeURIComponent(filePath)}&lines=${encodeURIComponent(lines)}`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.error) return uiToast(data.error || 'Gagal membaca tail file', 'error');
+
+  currentOpenFile = data.path;
+  highlightActiveFile();
+  document.getElementById('editor-file-label').textContent = `${data.path} (${formatSize(data.size)})`;
+  document.getElementById('fm-tail-content').textContent = data.content || '(File kosong)';
+  setEditorPaneView('tail');
+}
+
 async function openFileInEditor(filePath) {
+  if (isImageFile(filePath)) {
+    currentOpenFile = filePath;
+    highlightActiveFile();
+    document.getElementById('editor-file-label').textContent = filePath;
+    const img = document.getElementById('fm-preview-img');
+    const meta = document.getElementById('fm-preview-meta');
+    if (img) img.src = '/api/files/raw?path=' + encodeURIComponent(filePath) + '&t=' + Date.now();
+    if (meta) meta.textContent = filePath;
+    setEditorPaneView('image');
+    return;
+  }
+
   const res = await fetch('/api/files/read?path=' + encodeURIComponent(filePath));
   const data = await res.json();
+  if (data.tooLarge) {
+    uiToast('File >5MB, dibuka dalam Mode Tail (200 baris terakhir)', 'info');
+    return await loadTailViewer(filePath);
+  }
   if (data.error) return uiToast(data.error, 'error');
   currentOpenFile = data.path;
   highlightActiveFile();
@@ -419,6 +669,7 @@ async function openFileInEditor(filePath) {
   document.getElementById('editor-mode').value = mode === 'text' ? 'javascript' : mode;
   aceEditor.session.setMode('ace/mode/' + mode);
   aceEditor.setValue(data.content, -1);
+  setEditorPaneView('ace');
 }
 
 async function saveEditedFile() {
