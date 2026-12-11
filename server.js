@@ -15,6 +15,7 @@ const pmaRoutes = require('./routes/phpmyadmin');
 const pm2Routes = require('./routes/pm2');
 const phpRoutes = require('./routes/php');
 const nodeRoutes = require('./routes/node');
+const cloudflareRoutes = require('./routes/cloudflare');
 
 const app = express();
 const server = http.createServer(app);
@@ -50,8 +51,9 @@ app.use('/api/phpmyadmin', requireAuth, pmaRoutes);
 app.use('/api/pm2', requireAuth, pm2Routes);
 app.use('/api/php', requireAuth, phpRoutes);
 app.use('/api/node', requireAuth, nodeRoutes);
+app.use('/api/cloudflare', requireAuth, cloudflareRoutes);
 
-const pageRoutes = ['files', 'php-projects', 'node-projects', 'nginx', 'mariadb', 'phpmyadmin', 'pm2', 'php', 'terminal'];
+const pageRoutes = ['files', 'php-projects', 'node-projects', 'nginx', 'mariadb', 'phpmyadmin', 'cloudflare', 'pm2', 'php', 'terminal'];
 pageRoutes.forEach((page) => {
   app.get([`/${page}`, `/${page}/*`], requireAuth, (req, res) => {
     res.sendFile(path.join(__dirname, 'public', `${page}.html`));

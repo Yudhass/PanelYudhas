@@ -1,0 +1,7 @@
+/* Cloudflare Tunnel Page Styles */
+#cf-install-log,
+#cf-service-logs,
+#cf-quick-logs {
+  font-size: 12px;
+  line-height: 1.5;
+}

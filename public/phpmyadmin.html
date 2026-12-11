@@ -96,6 +96,10 @@
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6.5h16v9H4z"/><path d="M8 18.5h8M9 9.5h2.5v3H9zM13 9.5h2v3h-2z"/></svg>
             <span>phpMyAdmin</span>
           </a>
+          <a href="/cloudflare" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6.5 19h11a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 7.7 9.6 3.5 3.5 0 0 0 6.5 19Z"/></svg>
+            <span>Cloudflare Tunnel</span>
+          </a>
         </nav>
 
         <div class="group-label">Runtime</div>
@@ -169,8 +173,24 @@
             <div class="xl:col-span-7 card p-4 sm:p-5 space-y-4">
               <div>
                 <h3 class="text-base font-semibold text-[#F1F5F8]">Konfigurasi akses</h3>
-                <p class="text-xs text-[#7E8D9C] mt-1">Terapkan port, domain, dan socket PHP-FPM.</p>
+                <p class="text-xs text-[#7E8D9C] mt-1">Terapkan port, domain, versi PHP, dan socket PHP-FPM.</p>
               </div>
+
+              <div id="pma-no-php-alert" class="hidden rounded-xl border border-[#F2B45C]/40 bg-[#F2B45C]/10 p-3.5 text-xs text-[#F2C06E] space-y-2.5">
+                <div class="flex items-start gap-2.5">
+                  <svg class="w-4 h-4 shrink-0 mt-0.5 text-[#F2B45C]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4M12 17h.01"/></svg>
+                  <div class="space-y-1">
+                    <div class="font-semibold text-[#F6D38D]">Belum ada PHP-FPM yang terinstal</div>
+                    <p class="text-[#E7C98A] leading-relaxed">phpMyAdmin membutuhkan versi PHP (PHP-FPM) agar dapat dijalankan oleh Nginx. Silakan install versi PHP terlebih dahulu di menu PHP Manager.</p>
+                  </div>
+                </div>
+                <div>
+                  <a href="/php" class="btn btn-warn btn-sm">
+                    <span>Buka PHP Manager &rarr;</span>
+                  </a>
+                </div>
+              </div>
+
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label class="block text-xs text-[#8B99A7] mb-1.5">Port akses</label>
@@ -180,9 +200,15 @@
                   <label class="block text-xs text-[#8B99A7] mb-1.5">Domain / server name</label>
                   <input id="pma-domain" value="_" class="input-field">
                 </div>
-                <div class="sm:col-span-2">
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Versi PHP</label>
+                  <select id="pma-php-version" class="input-field mono" onchange="onPmaPhpVersionChange()">
+                    <option value="">Memuat versi PHP...</option>
+                  </select>
+                </div>
+                <div>
                   <label class="block text-xs text-[#8B99A7] mb-1.5">PHP-FPM socket</label>
-                  <input id="pma-sock" class="input-field" placeholder="/run/php/php8.2-fpm.sock">
+                  <input id="pma-sock" class="input-field mono" placeholder="/run/php/php8.2-fpm.sock">
                 </div>
               </div>
               <label class="flex items-start gap-3 text-sm text-[#C9D5E1]">

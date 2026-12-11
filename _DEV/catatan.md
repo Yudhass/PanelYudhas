@@ -1,0 +1,1 @@
+bisa gak buat script seperti curl -fsSL https://get.garudapanel.my.id | sudo bash tapi itu dari github nya https://github.com/Yudhass/PanelYudhas.git dan  buatkan full readme nya juga
