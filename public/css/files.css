@@ -86,16 +86,27 @@
   flex-shrink: 0;
 }
 
+.fm-tools-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #222C36;
+}
+
 .fm-bulk-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   background: rgba(240, 113, 103, 0.10);
   border: 1px solid rgba(240, 113, 103, 0.30);
   border-radius: 10px;
-  padding: 7px 10px;
-  margin-bottom: 10px;
+  padding: 5px 10px;
 }
 
 #fm-list {

@@ -307,17 +307,58 @@ router.post('/extract', (req, res) => {
 });
 
 router.post('/compress', (req, res) => {
-  const { targetPath, outputZip } = req.body;
+  const { targetPath, targetPaths, outputZip, destDir, zipName } = req.body || {};
+  const isBatch = Array.isArray(targetPaths) && targetPaths.length > 0;
+  const list = isBatch ? targetPaths : (targetPath ? [targetPath] : []);
+
+  if (!list.length) {
+    return res.status(400).json({ error: 'Pilih minimal satu berkas atau folder' });
+  }
+
   try {
     const zip = new AdmZip();
-    const stat = fs.statSync(targetPath);
-    if (stat.isDirectory()) {
-      zip.addLocalFolder(targetPath);
-    } else {
-      zip.addLocalFile(targetPath);
+    let addedCount = 0;
+
+    for (const rawPath of list) {
+      if (!rawPath) continue;
+      const resolved = path.resolve(rawPath);
+      if (!fs.existsSync(resolved)) continue;
+      const stat = fs.statSync(resolved);
+      if (stat.isDirectory()) {
+        if (isBatch) {
+          zip.addLocalFolder(resolved, path.basename(resolved));
+        } else {
+          zip.addLocalFolder(resolved);
+        }
+      } else {
+        zip.addLocalFile(resolved);
+      }
+      addedCount++;
     }
-    zip.writeZip(outputZip || `${targetPath}.zip`);
-    res.json({ success: true });
+
+    if (!addedCount) {
+      return res.status(404).json({ error: 'Berkas atau folder tidak ditemukan' });
+    }
+
+    let finalZipPath;
+    if (outputZip && String(outputZip).trim()) {
+      finalZipPath = path.resolve(String(outputZip).trim());
+    } else if (zipName && String(zipName).trim()) {
+      const baseDir = path.resolve(destDir || path.dirname(path.resolve(list[0])));
+      let safeName = path.basename(String(zipName).trim());
+      if (!safeName.toLowerCase().endsWith('.zip')) safeName += '.zip';
+      finalZipPath = path.join(baseDir, safeName);
+    } else if (isBatch) {
+      const baseDir = path.resolve(destDir || path.dirname(path.resolve(list[0])));
+      const defaultName = list.length === 1 ? `${path.basename(list[0])}.zip` : 'arsip.zip';
+      finalZipPath = path.join(baseDir, defaultName);
+    } else {
+      finalZipPath = `${path.resolve(list[0])}.zip`;
+    }
+
+    fs.mkdirSync(path.dirname(finalZipPath), { recursive: true });
+    zip.writeZip(finalZipPath);
+    res.json({ success: true, outputZip: finalZipPath });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

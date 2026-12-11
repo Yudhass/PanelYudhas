@@ -39,7 +39,7 @@
   <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js"></script>
   <link rel="stylesheet" href="/css/theme.css">
-  <link rel="stylesheet" href="/css/files.css?v=3">
+  <link rel="stylesheet" href="/css/files.css?v=4">
 </head>
 <body class="min-h-screen">
   <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
@@ -157,23 +157,9 @@
 
       <main class="flex-1 content-pad w-full">
         <section id="tab-files" class="tab-panel space-y-4">
-          <div class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-            <div class="section-head mb-0">
-              <h2>File Manager</h2>
-              <p>Kelola file, folder, dan edit kode langsung di server.</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button onclick="createNewFolder()" class="btn btn-secondary btn-sm">+ Folder</button>
-              <button onclick="createNewFile()" class="btn btn-secondary btn-sm">+ File</button>
-              <label class="btn btn-secondary btn-sm cursor-pointer">
-                Upload
-                <input type="file" id="fm-upload-input" multiple class="hidden" onchange="uploadFiles(false)">
-              </label>
-              <label class="btn btn-primary btn-sm cursor-pointer">
-                Upload ZIP & Extract
-                <input type="file" id="fm-upload-zip-input" accept=".zip" class="hidden" onchange="uploadFiles(true)">
-              </label>
-            </div>
+          <div class="section-head mb-0">
+            <h2>File Manager</h2>
+            <p>Kelola file, folder, dan edit kode langsung di server.</p>
           </div>
 
           <div class="card p-3 sm:p-4">
@@ -188,6 +174,29 @@
               </button>
             </div>
             <div id="fm-pins" class="fm-pins-wrap"></div>
+            <div class="fm-tools-row">
+              <div class="flex flex-wrap items-center gap-2">
+                <button onclick="createNewFolder()" class="btn btn-secondary btn-sm">+ Folder</button>
+                <button onclick="createNewFile()" class="btn btn-secondary btn-sm">+ File</button>
+                <label class="btn btn-secondary btn-sm cursor-pointer">
+                  Upload
+                  <input type="file" id="fm-upload-input" multiple class="hidden" onchange="uploadFiles(false)">
+                </label>
+                <label class="btn btn-primary btn-sm cursor-pointer">
+                  Upload ZIP & Extract
+                  <input type="file" id="fm-upload-zip-input" accept=".zip" class="hidden" onchange="uploadFiles(true)">
+                </label>
+              </div>
+              <div id="fm-bulk-bar" class="fm-bulk-bar hidden">
+                <span id="fm-bulk-count" class="text-xs text-[#DDEFE9] font-medium">0 dipilih</span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button onclick="clearFileSelection()" class="btn btn-ghost btn-sm !py-1 !px-2.5 !text-xs">Batal</button>
+                  <button onclick="moveSelectedItems()" class="btn btn-secondary btn-sm !py-1 !px-2.5 !text-xs">Pindahkan</button>
+                  <button onclick="zipSelectedItems()" class="btn btn-secondary btn-sm !py-1 !px-2.5 !text-xs">Zip File</button>
+                  <button onclick="deleteSelectedItems()" class="btn btn-danger btn-sm !py-1 !px-2.5 !text-xs">Hapus berkas</button>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 file-layout">
@@ -201,14 +210,6 @@
                   <input type="checkbox" id="fm-select-all" onchange="toggleSelectAllFiles(this.checked)" class="fm-cb">
                   <span>Pilih semua</span>
                 </label>
-              </div>
-              <div id="fm-bulk-bar" class="fm-bulk-bar hidden">
-                <span id="fm-bulk-count" class="text-xs text-[#DDEFE9] font-medium">0 dipilih</span>
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <button onclick="clearFileSelection()" class="btn btn-ghost btn-sm !py-1 !px-2.5 !text-xs">Batal</button>
-                  <button onclick="moveSelectedItems()" class="btn btn-secondary btn-sm !py-1 !px-2.5 !text-xs">Pindahkan</button>
-                  <button onclick="deleteSelectedItems()" class="btn btn-danger btn-sm !py-1 !px-2.5 !text-xs">Hapus berkas</button>
-                </div>
               </div>
               <div id="fm-upload-progress" class="fm-upload-progress hidden">
                 <div class="flex items-center justify-between gap-2 text-xs mb-1.5">
@@ -310,6 +311,6 @@
   </div>
 
   <script src="/js/common.js"></script>
-  <script src="/js/files.js?v=4"></script>
+  <script src="/js/files.js?v=5"></script>
 </body>
 </html>
