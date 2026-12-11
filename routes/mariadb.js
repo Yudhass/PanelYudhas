@@ -10,9 +10,6 @@ const sqlUpload = multer({ dest: '/tmp/yudha-panel-sql/' });
 const SYSTEM_DBS = ['information_schema', 'mysql', 'performance_schema', 'sys'];
 const PROTECTED_DB_USERS = ['mariadb.sys', 'mysql.sys', 'mysql.infoschema', 'mysql.session'];
 
-const SYSTEM_DBS = ['information_schema', 'mysql', 'performance_schema', 'sys'];
-const PROTECTED_DB_USERS = ['mariadb.sys', 'mysql.sys', 'mysql.infoschema', 'mysql.session'];
-
 const ALLOWED_PRIVILEGES = [
   'SELECT',
   'INSERT',

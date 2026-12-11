@@ -502,45 +502,6 @@ async function zipSelectedItems() {
   }
 }
 
-async function zipSelectedItems() {
-  const checked = Array.from(document.querySelectorAll('.fm-select-cb:checked'));
-  if (!checked.length) return;
-
-  const targetPaths = checked.map(cb => cb.dataset.path);
-  const currentDir = (document.getElementById('fm-current-path').value || '/var/www').trim();
-  const firstBase = targetPaths[0].split('/').filter(Boolean).pop() || 'arsip';
-  const defaultZipName = targetPaths.length === 1 ? `${firstBase}.zip` : 'arsip.zip';
-
-  const rawName = await uiPrompt({
-    title: 'Buat File ZIP',
-    message: `Masukkan nama file ZIP untuk ${targetPaths.length} item terpilih (disimpan di ${currentDir}):`,
-    defaultValue: defaultZipName,
-    placeholder: 'contoh: backup.zip',
-    confirmText: 'Buat ZIP'
-  });
-  if (!rawName || !rawName.trim()) return;
-
-  let zipName = rawName.trim().replace(/[\\/]+/g, '');
-  if (!zipName) return uiToast('Nama file ZIP tidak valid', 'warn');
-  if (!zipName.toLowerCase().endsWith('.zip')) zipName += '.zip';
-
-  showLoading('Mengompres item terpilih ke ZIP...');
-  try {
-    const res = await fetch('/api/files/compress', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ targetPaths, destDir: currentDir, zipName })
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || data.error) return uiToast(data.error || 'Gagal membuat file ZIP', 'error');
-
-    uiToast(`Berhasil membuat ${zipName}`, 'success');
-    await loadFiles(currentDir);
-  } finally {
-    hideLoading();
-  }
-}
-
 async function deleteSelectedItems() {
   const checked = Array.from(document.querySelectorAll('.fm-select-cb:checked'));
   if (!checked.length) return;
