@@ -17,11 +17,36 @@ const phpRoutes = require('./routes/php');
 const nodeRoutes = require('./routes/node');
 const cloudflareRoutes = require('./routes/cloudflare');
 const monitorRoutes = require('./routes/monitor');
+const settingsRoutes = require('./routes/settings');
 
 const app = express();
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ noServer: true });
 
+function loadPanelSettings() {
+  try {
+    const p = path.join(__dirname, 'config', 'panel-settings.json');
+    if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, 'utf8'));
+  } catch {}
+  return {};
+}
+
+const panelSettings = loadPanelSettings();
+if (process.env.TRUST_PROXY === 'true') {
+  app.set('trust proxy', 1);
+}
+
+app.use((req, res, next) => {
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (req.path.endsWith('.js') || req.path.endsWith('.css') || req.path.endsWith('.html') || !req.path.includes('.')) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+  }
+  next();
+});
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
@@ -29,7 +54,7 @@ const sessionParser = session({
   secret: process.env.SESSION_SECRET || 'yudha-panel-secret',
   resave: false,
   saveUninitialized: false,
-  cookie: { maxAge: 24 * 60 * 60 * 1000 }
+  cookie: { maxAge: (Number(panelSettings.sessionMaxAgeHours) || 24) * 60 * 60 * 1000, httpOnly: true, sameSite: 'lax', secure: Boolean(panelSettings.secureCookies) }
 });
 
 app.use(sessionParser);
@@ -39,6 +64,22 @@ const requireAuth = (req, res, next) => {
   if (req.path.startsWith('/api/')) return res.status(401).json({ error: 'Unauthorized' });
   return res.redirect('/login.html');
 };
+
+app.use((req, res, next) => {
+  const cfg = settingsRoutes.readPanelSettings ? settingsRoutes.readPanelSettings() : {};
+  const wl = String(cfg.ipWhitelist || '').trim();
+  if (!wl) return next();
+  const allowed = wl.split(',').map((x) => x.trim()).filter(Boolean);
+  const ip = (req.ip || req.connection?.remoteAddress || '').replace(/^::ffff:/, '');
+  if (ip === '127.0.0.1' || ip === '::1' || allowed.some((a) => ip === a || ip.startsWith(a))) {
+    return next();
+  }
+  return res.status(403).send('Akses ditolak oleh IP Whitelist panel.');
+});
+
+app.get('/api/settings/public', (req, res) => {
+  res.json(settingsRoutes.getPublicMeta());
+});
 
 app.use('/api/auth', authRoutes);
 app.get('/login.html', (req, res) => {
@@ -55,8 +96,9 @@ app.use('/api/php', requireAuth, phpRoutes);
 app.use('/api/node', requireAuth, nodeRoutes);
 app.use('/api/cloudflare', requireAuth, cloudflareRoutes);
 app.use('/api/monitor', requireAuth, monitorRoutes);
+app.use('/api/settings', requireAuth, settingsRoutes);
 
-const pageRoutes = ['monitor', 'files', 'php-projects', 'node-projects', 'nginx', 'mariadb', 'phpmyadmin', 'cloudflare', 'pm2', 'php', 'terminal'];
+const pageRoutes = ['monitor', 'files', 'php-projects', 'node-projects', 'nginx', 'mariadb', 'phpmyadmin', 'cloudflare', 'pm2', 'php', 'terminal', 'settings'];
 pageRoutes.forEach((page) => {
   app.get([`/${page}`, `/${page}/*`], requireAuth, (req, res) => {
     res.sendFile(path.join(__dirname, 'public', `${page}.html`));
@@ -89,7 +131,9 @@ wss.on('connection', (ws, req) => {
   const sshPort = url.searchParams.get('port') || '22';
   const requestedCwd = url.searchParams.get('cwd');
 
-  let startCwd = process.env.HOME || '/root';
+  const currentPanelCfg = loadPanelSettings();
+  let startCwd = currentPanelCfg.terminalDefaultCwd || process.env.DEFAULT_FILE_ROOT || process.env.HOME || '/root';
+  if (!fs.existsSync(startCwd)) startCwd = process.env.HOME || '/root';
   if (requestedCwd) {
     try {
       const resolved = path.resolve(requestedCwd);
@@ -99,7 +143,7 @@ wss.on('connection', (ws, req) => {
     } catch {}
   }
 
-  let shell = 'bash';
+  let shell = ['bash', 'sh', 'zsh'].includes(currentPanelCfg.terminalDefaultShell) ? currentPanelCfg.terminalDefaultShell : 'bash';
   let args = [];
 
   if (mode === 'ssh' && sshHost) {
@@ -147,6 +191,7 @@ wss.on('connection', (ws, req) => {
 });
 
 const PORT = process.env.PORT || 8888;
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`YudhaPanel running on http://0.0.0.0:${PORT}`);
+const BIND_HOST = process.env.BIND_HOST || '0.0.0.0';
+server.listen(PORT, BIND_HOST, () => {
+  console.log(`YudhaPanel running on http://${BIND_HOST}:${PORT}`);
 });

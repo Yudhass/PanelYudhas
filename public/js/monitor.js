@@ -4,7 +4,7 @@ let resourceChart = null;
 let networkChart = null;
 let pm2Chart = null;
 
-const MAX_POINTS = 30;
+let MAX_POINTS = 30;
 const histLabels = [];
 const histCpu = [];
 const histRam = [];

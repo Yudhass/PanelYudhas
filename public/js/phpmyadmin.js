@@ -8,7 +8,14 @@ let pmaState = {
 
 function buildPmaUrl(domain, port) {
   const cleanDomain = (domain || '').trim();
-  const host = (!cleanDomain || cleanDomain === '_') ? window.location.hostname : cleanDomain;
+  if (cleanDomain && cleanDomain !== '_') {
+    if (/^https?:\/\//i.test(cleanDomain)) {
+      return cleanDomain.replace(/\/+$/, '') + '/';
+    }
+    // Jika domain sudah diisi (misal Cloudflare Tunnel / reverse proxy), jangan pakai :port
+    return `https://${cleanDomain.replace(/\/+$/, '')}/`;
+  }
+  const host = window.location.hostname;
   const p = String(port || '8081').trim();
   const proto = window.location.protocol;
   const omitPort = (proto === 'http:' && p === '80') || (proto === 'https:' && p === '443');
@@ -91,9 +98,10 @@ function renderPhpVersionSelector(currentSocket) {
 }
 
 async function loadPma() {
-  const [pmaRes, phpRes] = await Promise.all([
+  const [pmaRes, phpRes, setRes] = await Promise.all([
     fetch('/api/phpmyadmin/status'),
-    fetch('/api/php/versions').catch(() => null)
+    fetch('/api/php/versions').catch(() => null),
+    fetch('/api/settings/public').catch(() => null)
   ]);
 
   const data = await pmaRes.json();
@@ -110,7 +118,15 @@ async function loadPma() {
   pmaState.installedPhpVersions = phpVersions;
 
   document.getElementById('pma-port').value = data.currentPort;
-  document.getElementById('pma-domain').value = data.currentDomain;
+  let pmaDomainFromSettings = '';
+  if (setRes && setRes.ok) {
+    try {
+      const sData = await setRes.json();
+      pmaDomainFromSettings = (sData.pmaDomain || '').trim();
+    } catch {}
+  }
+  const effectiveDomain = (data.currentDomain && data.currentDomain !== '_') ? data.currentDomain : (pmaDomainFromSettings || data.currentDomain);
+  document.getElementById('pma-domain').value = effectiveDomain;
   document.getElementById('pma-sock').value = data.phpSocket;
   const nopassEl = document.getElementById('pma-nopass');
   if (nopassEl) nopassEl.checked = !!data.allowNoPassword;

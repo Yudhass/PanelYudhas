@@ -5,6 +5,21 @@ const path = require('path');
 const router = express.Router();
 
 const authFile = path.join(__dirname, '..', 'config', 'auth.json');
+const settingsFile = path.join(__dirname, '..', 'config', 'panel-settings.json');
+const loginAttempts = new Map();
+
+function getRateLimitCfg() {
+  try {
+    if (fs.existsSync(settingsFile)) {
+      const s = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+      return {
+        maxAttempts: Math.max(1, Number(s.loginMaxAttempts) || 5),
+        lockoutMs: Math.max(1, Number(s.loginLockoutMinutes) || 15) * 60 * 1000
+      };
+    }
+  } catch {}
+  return { maxAttempts: 5, lockoutMs: 15 * 60 * 1000 };
+}
 
 const getAdmin = () => {
   if (!fs.existsSync(authFile)) return null;
@@ -40,12 +55,31 @@ router.post('/setup', async (req, res) => {
 });
 
 router.post('/login', async (req, res) => {
+  const ip = (req.ip || req.connection?.remoteAddress || 'unknown').replace(/^::ffff:/, '');
+  const { maxAttempts, lockoutMs } = getRateLimitCfg();
+  const now = Date.now();
+  const rec = loginAttempts.get(ip);
+  if (rec && rec.lockedUntil && rec.lockedUntil > now) {
+    const mins = Math.ceil((rec.lockedUntil - now) / 60000);
+    return res.status(429).json({ error: `Terlalu banyak percobaan login gagal. Coba lagi dalam ${mins} menit.` });
+  }
+
   const admin = getAdmin();
   if (!admin) return res.status(400).json({ error: 'Setup belum dilakukan' });
   const { username, password } = req.body;
-  if (username !== admin.username) return res.status(401).json({ error: 'Kredensial salah' });
-  const match = await bcrypt.compare(password, admin.passwordHash);
-  if (!match) return res.status(401).json({ error: 'Kredensial salah' });
+  const match = username === admin.username && await bcrypt.compare(password, admin.passwordHash);
+  if (!match) {
+    const prevCount = (rec && (!rec.lockedUntil || rec.lockedUntil <= now)) ? rec.count : 0;
+    const nextCount = prevCount + 1;
+    if (nextCount >= maxAttempts) {
+      loginAttempts.set(ip, { count: nextCount, lockedUntil: now + lockoutMs });
+      return res.status(429).json({ error: `Login diblokir sementara selama ${Math.round(lockoutMs / 60000)} menit karena ${maxAttempts}x gagal.` });
+    }
+    loginAttempts.set(ip, { count: nextCount, lockedUntil: 0 });
+    return res.status(401).json({ error: `Kredensial salah (${nextCount}/${maxAttempts})` });
+  }
+
+  loginAttempts.delete(ip);
   req.session.authenticated = true;
   req.session.username = username;
   res.json({ success: true });

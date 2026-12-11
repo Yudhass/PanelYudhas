@@ -201,3 +201,30 @@ function uiPrompt({ title = 'Input', message = '', defaultValue = '', placeholde
     setTimeout(() => { inputEl.focus(); inputEl.select(); }, 20);
   });
 }
+
+
+async function applyPanelRuntimeSettings() {
+  try {
+    const res = await fetch('/api/settings/public');
+    if (!res.ok) return;
+    const meta = await res.json();
+    window.PANEL_SETTINGS = meta;
+
+    const sidebarTitle = document.querySelector('aside h1');
+    if (sidebarTitle && meta.panelName) sidebarTitle.textContent = meta.panelName;
+
+    const sidebarSub = document.querySelector('aside h1 + p');
+    if (sidebarSub && meta.panelSubtitle) sidebarSub.textContent = meta.panelSubtitle;
+
+    const mobileTitle = document.querySelector('header.mobile-topbar span.font-semibold');
+    if (mobileTitle && meta.panelName) mobileTitle.textContent = meta.panelName;
+
+    document.querySelectorAll('aside span').forEach((sp) => {
+      if (sp.textContent && sp.textContent.trim().startsWith('Panel aktif di port')) {
+        sp.textContent = `Panel aktif di port ${meta.port || '8888'}`;
+      }
+    });
+  } catch {}
+}
+
+document.addEventListener('DOMContentLoaded', applyPanelRuntimeSettings);

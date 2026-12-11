@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YudhaPanel - Pengaturan Panel</title>
+  <link rel="icon" type="image/webp" href="/img/logo.webp">
+  <link rel="apple-touch-icon" href="/img/logo.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['DM Sans', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class="min-h-screen">
+  <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+  <div class="flex min-h-screen">
+    <!-- Sidebar -->
+    <aside class="sidebar w-[280px] bg-[#141A20] border-r border-[#27323D] flex flex-col justify-between shrink-0">
+      <div class="p-4">
+        <div class="flex items-center justify-between gap-3 px-2 py-2 mb-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-lg bg-[#1D2A2A] border border-[#2E4A43] flex items-center justify-center shrink-0 overflow-hidden">
+              <img src="/img/logo.webp" alt="YudhaPanel" class="w-full h-full object-cover">
+            </div>
+            <div class="min-w-0">
+              <h1 class="text-[15px] font-semibold text-[#F1F5F8] leading-tight truncate">YudhaPanel</h1>
+              <p class="text-[11px] text-[#7E8D9C] truncate">Ubuntu Server Control</p>
+            </div>
+          </div>
+          <button onclick="closeSidebar()" class="lg:hidden btn btn-ghost btn-sm !p-1.5" aria-label="Tutup menu">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="group-label">Workspace</div>
+        <nav class="space-y-1">
+          <a href="/monitor" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+            <span>Monitor</span>
+          </a>
+          <a href="/files" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l1.8 2H19.5A1.5 1.5 0 0 1 21 9.5v7a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5v-9Z"/></svg>
+            <span>File Manager</span>
+          </a>
+        </nav>
+
+        <div class="group-label">Website</div>
+        <nav class="space-y-1">
+          <a href="/php-projects" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M8 14l2 2-2 2M13 17h3"/></svg>
+            <span>Projek PHP</span>
+          </a>
+          <a href="/node-projects" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="2.5"/><circle cx="16" cy="16" r="2.5"/><path d="M10.5 8h2A3.5 3.5 0 0 1 16 11.5v2M13.5 16h-2A3.5 3.5 0 0 1 8 12.5v-2"/></svg>
+            <span>Projek Node.js</span>
+          </a>
+        </nav>
+
+        <div class="group-label">Layanan</div>
+        <nav class="space-y-1">
+          <a href="/nginx" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3 4.5 7.2v9.6L12 21l7.5-4.2V7.2L12 3Z"/><path d="M12 8v8M8.5 10.2 12 8l3.5 2.2"/></svg>
+            <span>Nginx</span>
+          </a>
+          <a href="/mariadb" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="12" cy="6" rx="6.5" ry="2.5"/><path d="M5.5 6v6c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5V6"/><path d="M5.5 12v6c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-6"/></svg>
+            <span>MariaDB</span>
+          </a>
+          <a href="/phpmyadmin" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6.5h16v9H4z"/><path d="M8 18.5h8M9 9.5h2.5v3H9zM13 9.5h2v3h-2z"/></svg>
+            <span>phpMyAdmin</span>
+          </a>
+          <a href="/cloudflare" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6.5 19h11a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 7.7 9.6 3.5 3.5 0 0 0 6.5 19Z"/></svg>
+            <span>Cloudflare Tunnel</span>
+          </a>
+        </nav>
+
+        <div class="group-label">Runtime</div>
+        <nav class="space-y-1">
+          <a href="/pm2" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2.5 20 7v10l-8 4.5L4 17V7l8-4.5Z"/><path d="M9.5 15V9l5 6V9"/></svg>
+            <span>Node.js Manager</span>
+          </a>
+          <a href="/php" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="12" cy="12" rx="9" ry="5.5"/><path d="M7.5 14v-4h2a1.5 1.5 0 0 1 0 3h-2M12 10v4m0-2h2v2M16 14v-4h2a1.5 1.5 0 0 1 0 3h-2"/></svg>
+            <span>PHP Manager</span>
+          </a>
+        </nav>
+
+        <div class="group-label">Sistem</div>
+        <nav class="space-y-1">
+          <a href="/terminal" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4.5 6.5 9 11l-4.5 4.5M11 16.5h8.5"/><rect x="3" y="4" width="18" height="16" rx="2.5"/></svg>
+            <span>Terminal &amp; SSH</span>
+          </a>
+          <a href="/settings" class="nav-btn active">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+            <span>Pengaturan Panel</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-4 soft-divider space-y-3">
+        <div class="flex items-center gap-2.5 text-xs text-[#9AA8B6]">
+          <span class="w-2 h-2 rounded-full bg-[#3DD6B3]"></span>
+          <span id="sidebar-port-label">Panel aktif di port 8888</span>
+        </div>
+        <button onclick="logout()" class="btn btn-ghost w-full justify-center text-xs">Keluar dari sesi</button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main-wrap flex-1 min-w-0 flex flex-col">
+      <header class="mobile-topbar hidden items-center justify-between px-4 py-3 bg-[#141A20] border-b border-[#27323D] sticky top-0 z-30">
+        <div class="flex items-center gap-3">
+          <button onclick="openSidebar()" class="btn btn-ghost btn-sm !p-2" aria-label="Buka menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <img src="/img/logo.webp" alt="YudhaPanel" class="w-6 h-6 rounded-md object-cover border border-[#2E4A43] shrink-0">
+          <span class="font-semibold text-[15px] text-[#F1F5F8]">YudhaPanel</span>
+        </div>
+        <button onclick="logout()" class="btn btn-ghost btn-sm">Keluar</button>
+      </header>
+
+      <main class="flex-1 content-pad w-full">
+        <section class="tab-panel space-y-5">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div class="section-head mb-0">
+              <h2>Pengaturan Panel</h2>
+              <p>Konfigurasi jaringan, keamanan akun admin, path layanan, database, dan runtime YudhaPanel secara menyeluruh.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="exportPanelBackup()" class="btn btn-secondary btn-sm">Export Backup</button>
+              <button type="button" onclick="loadSettings()" class="btn btn-ghost btn-sm">Refresh</button>
+              <button type="button" onclick="restartPanel()" class="btn btn-warn btn-sm">Restart Panel</button>
+            </div>
+          </div>
+
+          <!-- Restart Banner -->
+          <div id="set-restart-banner" class="hidden rounded-xl border border-[#F2B45C]/35 bg-[#F2B45C]/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="text-xs text-[#F8D49A] leading-relaxed">
+              <strong>Perubahan memerlukan restart panel</strong> agar konfigurasi baru (seperti Port, Bind Host, Session Secret, atau Trust Proxy) aktif sepenuhnya.
+            </div>
+            <button type="button" onclick="restartPanel()" class="btn btn-warn btn-sm shrink-0">Restart Sekarang</button>
+          </div>
+
+          <!-- Navigation Tabs -->
+          <div class="flex flex-wrap items-center gap-2 border-b border-[#27323D] pb-3">
+            <button type="button" data-set-tab="general" onclick="switchSetTab('general')" class="set-tab-btn btn btn-primary btn-sm">Umum &amp; Server</button>
+            <button type="button" data-set-tab="security" onclick="switchSetTab('security')" class="set-tab-btn btn btn-secondary btn-sm">Keamanan &amp; Akun</button>
+            <button type="button" data-set-tab="firewall" onclick="switchSetTab('firewall')" class="set-tab-btn btn btn-secondary btn-sm">Port &amp; Firewall</button>
+            <button type="button" data-set-tab="services" onclick="switchSetTab('services')" class="set-tab-btn btn btn-secondary btn-sm">Path &amp; Database</button>
+            <button type="button" data-set-tab="runtime" onclick="switchSetTab('runtime')" class="set-tab-btn btn btn-secondary btn-sm">Runtime, Log &amp; .env</button>
+          </div>
+
+          <!-- TAB 1: Umum & Server -->
+          <div id="set-panel-general" class="set-panel space-y-4">
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+              <div class="xl:col-span-7 card p-4 sm:p-5 space-y-4">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Identitas &amp; Jaringan Panel</h3>
+                  <p class="text-xs text-[#7E8D9C] mt-1">Atur nama panel, port akses HTTP/WebSocket, dan alamat bind server.</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Nama Panel</label>
+                    <input id="set-panel-name" class="input-field" placeholder="YudhaPanel">
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Subjudul Panel</label>
+                    <input id="set-panel-subtitle" class="input-field" placeholder="Ubuntu Server Control">
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Domain Akses Panel (opsional)</label>
+                  <input id="set-panel-domain" class="input-field mono text-xs" placeholder="panel.domainanda.com">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Port Panel (`PORT`)</label>
+                    <input id="set-port" type="number" min="1" max="65535" class="input-field mono" placeholder="8888">
+                    <p class="text-[11px] text-[#718192] mt-1">Mengubah port memerlukan restart panel dan update akses reverse proxy/firewall.</p>
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Bind Host (`BIND_HOST`)</label>
+                    <select id="set-bind-host" class="input-field mono">
+                      <option value="0.0.0.0">0.0.0.0 (Semua interface / publik &amp; lokal)</option>
+                      <option value="127.0.0.1">127.0.0.1 (Hanya lokal / via Nginx &amp; Cloudflare Tunnel)</option>
+                    </select>
+                    <p class="text-[11px] text-[#718192] mt-1">Gunakan 127.0.0.1 jika panel hanya diakses lewat domain reverse proxy.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="xl:col-span-5 card p-4 sm:p-5 space-y-4">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Preferensi Workspace &amp; Terminal</h3>
+                  <p class="text-xs text-[#7E8D9C] mt-1">Pengaturan default untuk File Manager, Terminal SSH, dan halaman Monitor.</p>
+                </div>
+
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Folder Root Default File Manager (`DEFAULT_FILE_ROOT`)</label>
+                  <input id="set-file-root" class="input-field mono text-xs" placeholder="/var/www">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Direktori Awal Terminal</label>
+                    <input id="set-term-cwd" class="input-field mono text-xs" placeholder="/var/www">
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Shell Default Terminal</label>
+                    <select id="set-term-shell" class="input-field mono text-xs">
+                      <option value="bash">/bin/bash (Default)</option>
+                      <option value="sh">/bin/sh</option>
+                      <option value="zsh">/bin/zsh</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Batas Upload File (MB)</label>
+                    <input id="set-upload-max" type="number" min="1" max="2048" class="input-field mono text-xs" placeholder="50">
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Interval Default Monitor</label>
+                    <select id="set-monitor-interval" class="input-field mono text-xs">
+                      <option value="2000">2 Detik (Live Cepat)</option>
+                      <option value="5000">5 Detik (Normal)</option>
+                      <option value="10000">10 Detik (Hemat CPU)</option>
+                      <option value="0">Manual (Pause)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Ukuran Font Terminal (px)</label>
+                    <input id="set-term-font" type="number" min="10" max="22" class="input-field mono text-xs" placeholder="13">
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Titik Riwayat Grafik Monitor</label>
+                    <input id="set-mon-points" type="number" min="10" max="120" class="input-field mono text-xs" placeholder="30">
+                  </div>
+                </div>
+
+                <label class="inline-flex items-center gap-2 text-xs text-[#C9D5E1] cursor-pointer pt-1">
+                  <input id="set-show-hidden" type="checkbox" class="accent-[#3DD6B3]">
+                  <span>Tampilkan file tersembunyi (dotfile seperti .env, .htaccess) di File Manager</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="card p-4 sm:p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Logo, Favicon &amp; Banner Login</h3>
+                  <p class="text-xs text-[#7E8D9C] mt-1">Ganti file `logo.webp` (ikon sidebar &amp; favicon) dan `banner.png` (halaman login) langsung dari sini.</p>
+                </div>
+                <button type="button" onclick="uploadBranding()" class="btn btn-secondary btn-sm">Upload Branding</button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Logo Panel (`.webp` / `.png`)</label>
+                  <input id="set-brand-logo" type="file" accept="image/*" class="input-field text-xs">
+                </div>
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Banner Halaman Login (`.png` / `.jpg` / `.webp`)</label>
+                  <input id="set-brand-banner" type="file" accept="image/*" class="input-field text-xs">
+                </div>
+              </div>
+            </div>
+
+            <div class="flex justify-end">
+              <button type="button" onclick="saveGeneralSettings()" class="btn btn-primary w-full sm:w-auto">Simpan Pengaturan Umum</button>
+            </div>
+          </div>
+
+          <!-- TAB 2: Keamanan & Akun -->
+          <div id="set-panel-security" class="set-panel hidden space-y-4">
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+              <div class="xl:col-span-6 card p-4 sm:p-5 space-y-4">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Akun Super Admin</h3>
+                  <p class="text-xs text-[#7E8D9C] mt-1">Ubah username atau password login panel. Password lama wajib dimasukkan.</p>
+                </div>
+
+                <div class="rounded-lg border border-[#24303A] bg-[#11181E] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                  <span class="text-[#8B99A7]">Username Aktif</span>
+                  <span id="set-admin-current" class="mono font-semibold text-[#9FE8D6]">-</span>
+                </div>
+
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Username Baru</label>
+                  <input id="set-admin-username" class="input-field mono text-xs" placeholder="superadmin">
+                </div>
+
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Password Saat Ini <span class="text-[#F07167]">*</span></label>
+                  <input id="set-admin-cur-pass" type="password" class="input-field text-xs" placeholder="Masukkan password lama untuk verifikasi">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Password Baru (opsional)</label>
+                    <input id="set-admin-new-pass" type="password" class="input-field text-xs" placeholder="Min. 6 karakter">
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Konfirmasi Password Baru</label>
+                    <input id="set-admin-confirm-pass" type="password" class="input-field text-xs" placeholder="Ulangi password baru">
+                  </div>
+                </div>
+
+                <div class="pt-1">
+                  <button type="button" onclick="saveAdminAccount()" class="btn btn-primary w-full sm:w-auto">Perbarui Akun Admin</button>
+                </div>
+              </div>
+
+              <div class="xl:col-span-6 card p-4 sm:p-5 space-y-4">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Sesi, Enkripsi &amp; Reverse Proxy</h3>
+                  <p class="text-xs text-[#7E8D9C] mt-1">Atur masa berlaku cookie sesi, kunci enkripsi `SESSION_SECRET`, dan dukungan proxy HTTPS.</p>
+                </div>
+
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Session Secret Saat Ini</label>
+                  <div class="flex flex-col sm:flex-row gap-2">
+                    <input id="set-session-secret-mask" readonly class="input-field mono text-xs flex-1 text-[#9AA8B6]">
+                    <button type="button" onclick="generateRandomSecret()" class="btn btn-secondary btn-sm shrink-0">Generate Secret Baru</button>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Ganti Session Secret Manual (opsional)</label>
+                  <input id="set-session-secret-new" class="input-field mono text-xs" placeholder="Kosongkan jika tidak ingin mengubah (min. 16 karakter)">
+                </div>
+
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Masa Berlaku Sesi Login (`sessionMaxAgeHours`)</label>
+                  <select id="set-session-hours" class="input-field mono text-xs">
+                    <option value="1">1 Jam</option>
+                    <option value="6">6 Jam</option>
+                    <option value="12">12 Jam</option>
+                    <option value="24">24 Jam (1 Hari)</option>
+                    <option value="168">168 Jam (7 Hari)</option>
+                    <option value="720">720 Jam (30 Hari)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">IP Whitelist Akses Panel (opsional, pisahkan koma)</label>
+                  <input id="set-ip-whitelist" class="input-field mono text-xs" placeholder="Kosongkan untuk semua IP, misal: 192.168.1., 103.10.10.5">
+                  <p class="text-[11px] text-[#718192] mt-1">Localhost (127.0.0.1 / ::1) selalu diizinkan agar tidak terkunci.</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Maks. Gagal Login (Anti Brute-Force)</label>
+                    <input id="set-login-max" type="number" min="1" max="50" class="input-field mono text-xs" placeholder="5">
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Durasi Blokir Login (Menit)</label>
+                    <input id="set-login-lock" type="number" min="1" max="1440" class="input-field mono text-xs" placeholder="15">
+                  </div>
+                </div>
+
+                <label class="flex items-start gap-2.5 rounded-lg border border-[#24303A] bg-[#11181E] p-3 cursor-pointer">
+                  <input id="set-trust-proxy" type="checkbox" class="mt-0.5 accent-[#3DD6B3]">
+                  <span class="text-xs text-[#C9D5E1] leading-relaxed">
+                    <strong class="block text-[#F1F5F8]">Aktifkan Trust Proxy (`TRUST_PROXY=true`)</strong>
+                    Wajib dicentang jika panel diakses melalui Cloudflare Tunnel atau Nginx Reverse Proxy HTTPS agar session dan header IP klien terbaca benar.
+                  </span>
+                </label>
+
+                <label class="flex items-start gap-2.5 rounded-lg border border-[#24303A] bg-[#11181E] p-3 cursor-pointer">
+                  <input id="set-secure-cookies" type="checkbox" class="mt-0.5 accent-[#3DD6B3]">
+                  <span class="text-xs text-[#C9D5E1] leading-relaxed">
+                    <strong class="block text-[#F1F5F8]">Cookie HTTPS Only (`Secure Cookie`)</strong>
+                    Aktifkan hanya jika panel diakses lewat HTTPS (Nginx SSL / Cloudflare Tunnel). Jangan aktifkan jika masih akses via HTTP IP langsung.
+                  </span>
+                </label>
+
+                <div class="pt-1">
+                  <button type="button" onclick="saveSecuritySettings()" class="btn btn-primary w-full sm:w-auto">Simpan Pengaturan Keamanan</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: Port & Firewall (Keamanan Keluar/Masuk) -->
+          <div id="set-panel-firewall" class="set-panel hidden space-y-4">
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+              <div class="xl:col-span-5 card p-4 sm:p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 class="text-base font-semibold text-[#F1F5F8]">Status Firewall (UFW)</h3>
+                    <p class="text-xs text-[#7E8D9C] mt-0.5">Kontrol akses port server dari jaringan luar.</p>
+                  </div>
+                  <span id="fw-status-badge" class="badge badge-off">Memeriksa...</span>
+                </div>
+
+                <div class="rounded-lg border border-[#24303A] bg-[#11181E] p-3 space-y-1.5 text-xs">
+                  <div class="flex justify-between gap-2">
+                    <span class="text-[#8B99A7]">Eksposur Panel Saat Ini</span>
+                    <span id="fw-panel-bind" class="mono text-[#9FE8D6]">-</span>
+                  </div>
+                  <div class="flex justify-between gap-2">
+                    <span class="text-[#8B99A7]">Kebijakan Default UFW</span>
+                    <span id="fw-default-policy" class="mono text-[#E7EDF2]">-</span>
+                  </div>
+                </div>
+
+                <div id="fw-not-installed-box" class="hidden rounded-lg border border-[#F2B45C]/35 bg-[#F2B45C]/10 p-3 text-xs text-[#F8D49A] leading-relaxed">
+                  <strong>UFW belum terinstal di server.</strong> Klik tombol <strong>Install UFW</strong> di bawah untuk memasangnya otomatis agar Anda bisa memblokir/membuka port.
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" id="fw-install-btn" onclick="installUfw()" class="btn btn-primary btn-sm hidden">Install UFW Sekarang</button>
+                  <button type="button" id="fw-enable-btn" onclick="toggleFirewall(true)" class="btn btn-primary btn-sm">Aktifkan UFW</button>
+                  <button type="button" id="fw-disable-btn" onclick="toggleFirewall(false)" class="btn btn-danger btn-sm">Matikan UFW</button>
+                  <button type="button" onclick="loadFirewall()" class="btn btn-ghost btn-sm">Refresh &amp; Scan</button>
+                </div>
+
+                <div class="pt-2 border-t border-[#24303A] space-y-2">
+                  <div class="text-xs font-medium text-[#E7EDF2]">Preset Keamanan Cepat</div>
+                  <div class="flex flex-col gap-2">
+                    <button type="button" onclick="applyFirewallPreset('web-ssh')" class="btn btn-secondary btn-sm justify-start text-left">
+                      Amankan Web &amp; SSH (Limit 22, Allow 80 &amp; 443, Deny Lainnya)
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="xl:col-span-7 card p-4 sm:p-5 space-y-4">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Mode Akses Panel (IP / Lokal vs Publik)</h3>
+                  <p class="text-xs text-[#7E8D9C] mt-1">Pilih apakah panel boleh diakses publik, hanya dari IP tertentu (LAN/Kantor), atau hanya lokal/Cloudflare Tunnel.</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <button type="button" onclick="setPanelAccessMode('local-tunnel')" class="card p-3 text-left hover:border-[#3DD6B3] transition-colors space-y-1">
+                    <div class="text-xs font-semibold text-[#F1F5F8]">Lokal / Tunnel Only</div>
+                    <div class="text-[11px] text-[#8B99A7]">Bind <span class="mono">127.0.0.1</span> &amp; blokir port luar. Akses hanya lewat domain Tunnel / localhost.</div>
+                  </button>
+                  <button type="button" onclick="setPanelAccessMode('ip-only')" class="card p-3 text-left hover:border-[#3DD6B3] transition-colors space-y-1">
+                    <div class="text-xs font-semibold text-[#F1F5F8]">Khusus IP Tertentu</div>
+                    <div class="text-[11px] text-[#8B99A7]">Hanya IP di bawah &amp; localhost yang boleh masuk. Blokir akses publik lainnya.</div>
+                  </button>
+                  <button type="button" onclick="setPanelAccessMode('public')" class="card p-3 text-left hover:border-[#3DD6B3] transition-colors space-y-1">
+                    <div class="text-xs font-semibold text-[#F1F5F8]">Terbuka Publik</div>
+                    <div class="text-[11px] text-[#8B99A7]">Bind <span class="mono">0.0.0.0</span>, dapat diakses dari semua IP (gunakan password kuat).</div>
+                  </button>
+                </div>
+
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">IP / Prefix IP yang Diizinkan (untuk mode "Khusus IP Tertentu")</label>
+                  <div class="flex flex-col sm:flex-row gap-2">
+                    <input id="fw-access-ip-list" class="input-field mono text-xs flex-1" placeholder="Contoh: 192.168.2., 103.10.10.5">
+                    <button type="button" onclick="setPanelAccessMode('ip-only')" class="btn btn-primary btn-sm shrink-0">Terapkan IP Only</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Automatic Critical & Active Server Ports -->
+            <div class="card p-4 sm:p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Port Kritis &amp; Semua Port Aktif di Server (Otomatis)</h3>
+                  <p class="text-xs text-[#7E8D9C] mt-0.5">Deteksi otomatis seluruh port yang berjalan di server beserta status eksposur publik &amp; tombol blokir/izinkan instan.</p>
+                </div>
+                <button type="button" onclick="loadFirewall()" class="btn btn-secondary btn-sm">Scan Ulang Port</button>
+              </div>
+              <div id="fw-catalog-list" class="space-y-2 text-xs"></div>
+            </div>
+
+            <!-- UFW Rules & Manual Rule Form -->
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+              <div class="xl:col-span-6 card p-4 sm:p-5 space-y-3">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Daftar Aturan Firewall (UFW)</h3>
+                  <p class="text-xs text-[#7E8D9C] mt-0.5">Aturan UFW aktif yang sedang diterapkan di kernel.</p>
+                </div>
+                <div id="fw-rules-list" class="space-y-2 max-h-72 overflow-y-auto pr-1 text-xs"></div>
+              </div>
+
+              <div class="xl:col-span-6 card p-4 sm:p-5 space-y-4">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Tambah Aturan Port Manual (Opsional)</h3>
+                  <p class="text-xs text-[#7E8D9C] mt-0.5">Untuk membuka/memblokir port kustom atau rentang port tertentu (misal 3000:3010).</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Port / Range</label>
+                    <input id="fw-port" class="input-field mono text-xs" placeholder="8888 atau 3000:3010">
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Protokol</label>
+                    <select id="fw-proto" class="input-field mono text-xs">
+                      <option value="tcp">TCP</option>
+                      <option value="udp">UDP</option>
+                      <option value="any">TCP &amp; UDP</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Aksi</label>
+                    <select id="fw-action" class="input-field mono text-xs">
+                      <option value="allow">ALLOW (Izinkan)</option>
+                      <option value="deny">DENY (Blokir)</option>
+                      <option value="limit">LIMIT (Anti Brute-Force)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Dari IP / Subnet (opsional)</label>
+                    <input id="fw-from-ip" class="input-field mono text-xs" placeholder="Kosong = semua IP">
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Catatan (opsional)</label>
+                    <input id="fw-comment" class="input-field text-xs" placeholder="Misal: Port App">
+                  </div>
+                </div>
+
+                <div class="flex justify-end">
+                  <button type="button" onclick="addFirewallRule()" class="btn btn-primary w-full sm:w-auto">Tambahkan Aturan Port</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: Path & Database -->
+          <div id="set-panel-services" class="set-panel hidden space-y-4">
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+              <div class="xl:col-span-5 card p-4 sm:p-5 space-y-4">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Path Direktori Nginx &amp; phpMyAdmin</h3>
+                  <p class="text-xs text-[#7E8D9C] mt-1">Lokasi direktori konfigurasi virtual host Nginx dan instalasi phpMyAdmin.</p>
+                </div>
+
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">`NGINX_SITES_AVAILABLE`</label>
+                  <input id="set-nginx-avail" class="input-field mono text-xs" placeholder="/etc/nginx/sites-available">
+                </div>
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">`NGINX_SITES_ENABLED`</label>
+                  <input id="set-nginx-enabled" class="input-field mono text-xs" placeholder="/etc/nginx/sites-enabled">
+                </div>
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">`PMA_DIR` (Direktori phpMyAdmin)</label>
+                  <input id="set-pma-dir" class="input-field mono text-xs" placeholder="/var/www/phpmyadmin">
+                </div>
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Domain Akses phpMyAdmin (`PMA_DOMAIN`, opsional)</label>
+                  <input id="set-pma-domain" class="input-field mono text-xs" placeholder="pma.domainanda.com">
+                  <p class="text-[11px] text-[#718192] mt-1">Jika diisi domain (misal lewat Cloudflare Tunnel), tombol Buka phpMyAdmin tidak akan memakai :port.</p>
+                </div>
+              </div>
+
+              <div class="xl:col-span-7 card p-4 sm:p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 class="text-base font-semibold text-[#F1F5F8]">Koneksi Root MariaDB / MySQL</h3>
+                    <p class="text-xs text-[#7E8D9C] mt-1">Digunakan oleh menu MariaDB dan manajemen database projek PHP.</p>
+                  </div>
+                  <button type="button" onclick="testDbConnection()" class="btn btn-secondary btn-sm">Test Koneksi DB</button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">`DB_HOST`</label>
+                    <input id="set-db-host" class="input-field mono text-xs" placeholder="127.0.0.1">
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">`DB_PORT`</label>
+                    <input id="set-db-port" type="number" class="input-field mono text-xs" placeholder="3306">
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">`DB_SOCKET` (Prioritas jika file socket tersedia)</label>
+                  <input id="set-db-socket" class="input-field mono text-xs" placeholder="/run/mysqld/mysqld.sock">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">`DB_ROOT_USER`</label>
+                    <input id="set-db-user" class="input-field mono text-xs" placeholder="root">
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">`DB_ROOT_PASS` <span id="set-db-pass-badge" class="text-[11px] text-[#7BE3C9]"></span></label>
+                    <input id="set-db-pass" type="password" class="input-field mono text-xs" placeholder="Kosongkan jika tidak mengubah">
+                  </div>
+                </div>
+
+                <label class="inline-flex items-center gap-2 text-xs text-[#9AA8B6] cursor-pointer">
+                  <input id="set-db-clear-pass" type="checkbox" class="accent-[#F07167]">
+                  <span>Kosongkan password `DB_ROOT_PASS` (untuk unix_socket auth tanpa password)</span>
+                </label>
+
+                <div id="set-db-test-result" class="hidden rounded-lg border px-3 py-2 text-xs mono"></div>
+              </div>
+            </div>
+
+            <div class="flex justify-end">
+              <button type="button" onclick="saveServicesSettings()" class="btn btn-primary w-full sm:w-auto">Simpan Path &amp; Database</button>
+            </div>
+          </div>
+
+          <!-- TAB 4: Runtime, Log & .env -->
+          <div id="set-panel-runtime" class="set-panel hidden space-y-4">
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+              <div class="xl:col-span-5 card p-4 sm:p-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 class="text-base font-semibold text-[#F1F5F8]">Informasi Runtime Panel</h3>
+                    <p class="text-xs text-[#7E8D9C] mt-0.5">Status proses Node.js yang menjalankan YudhaPanel.</p>
+                  </div>
+                  <button type="button" onclick="restartPanel()" class="btn btn-warn btn-sm">Restart Panel</button>
+                </div>
+                <div id="set-runtime-grid" class="space-y-2 text-xs"></div>
+              </div>
+
+              <div class="xl:col-span-7 card p-4 sm:p-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 class="text-base font-semibold text-[#F1F5F8]">Log Proses Panel (PM2)</h3>
+                    <p class="text-xs text-[#7E8D9C] mt-0.5">80 baris log stdout &amp; stderr terbaru dari service `yudha-panel`.</p>
+                  </div>
+                  <button type="button" onclick="loadPanelLogs()" class="btn btn-secondary btn-sm">Muat Ulang Log</button>
+                </div>
+                <pre id="set-panel-logs" class="bg-[#0F1419] border border-[#2A3440] rounded-lg p-3 text-[11.5px] mono text-[#C9D5E1] max-h-72 overflow-auto whitespace-pre-wrap break-words">Klik "Muat Ulang Log" atau buka tab ini untuk memuat log...</pre>
+              </div>
+            </div>
+
+            <div class="card p-4 sm:p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Editor `.env` Mentah</h3>
+                  <p class="text-xs text-[#7E8D9C] mt-0.5">Edit langsung file konfigurasi `.env` di direktori panel. Berhati-hatilah saat mengubah variabel sistem.</p>
+                </div>
+                <button type="button" onclick="saveRawEnv()" class="btn btn-primary btn-sm">Simpan File .env</button>
+              </div>
+              <textarea id="set-raw-env" rows="12" class="input-field mono text-xs leading-relaxed"></textarea>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/js/common.js?v=20261211b"></script>
+  <script src="/js/settings.js?v=20261211b"></script>
+</body>
+</html>

@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const AdmZip = require('adm-zip');
+const { readPanelSettings } = require('./settings');
 const router = express.Router();
 
 const upload = multer({ dest: '/tmp/yudha-panel-uploads/' });
@@ -215,7 +216,14 @@ router.post('/check-conflicts', (req, res) => {
   }
 });
 
-router.post('/upload', upload.array('files'), (req, res) => {
+router.post('/upload', (req, res, next) => {
+  const maxMb = Number(readPanelSettings().uploadMaxSizeMb) || 50;
+  const dynUpload = multer({ dest: '/tmp/yudha-panel-uploads/', limits: { fileSize: maxMb * 1024 * 1024 } }).array('files');
+  dynUpload(req, res, (err) => {
+    if (err) return res.status(400).json({ error: `Upload gagal: ${err.message} (maks ${maxMb} MB)` });
+    next();
+  });
+}, (req, res) => {
   const destDir = path.resolve(req.body.destDir || '/var/www');
   const autoExtract = req.body.autoExtract === 'true';
   const overwriteMode = req.body.overwriteMode || 'true';
