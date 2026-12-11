@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>YudhaPanel - Masuk</title>
+  <link rel="icon" type="image/webp" href="/img/logo.webp">
+  <link rel="apple-touch-icon" href="/img/logo.webp">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -56,14 +58,32 @@
       display: flex; align-items: center; gap: 12px;
     }
     .brand-icon {
-      width: 42px; height: 42px; border-radius: 12px;
+      width: 44px; height: 44px; border-radius: 12px;
       background: #1A2A28; border: 1px solid #2E4A43;
       display: flex; align-items: center; justify-content: center;
-      color: #3DD6B3;
+      overflow: hidden; flex-shrink: 0;
+    }
+    .brand-icon img {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+    }
+    .brand-banner {
+      margin: 20px 0 24px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid #26323E;
+      background: #0F1419;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+      max-width: 560px;
+    }
+    .brand-banner img {
+      width: 100%;
+      height: auto;
+      display: block;
+      object-fit: cover;
     }
     .brand-name { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; color: #F2F6F9; }
     .brand-sub { font-size: 12px; color: #7E8D9C; margin-top: 2px; }
-    .hero-copy { max-width: 520px; padding: 40px 0; }
+    .hero-copy { max-width: 520px; padding: 24px 0 8px; }
     .hero-copy h1 {
       font-size: 40px;
       line-height: 1.15;
@@ -189,12 +209,7 @@
     <aside class="brand-side">
       <div class="brand-mark">
         <div class="brand-icon">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M4 7.5h10.5a2 2 0 0 1 2 2V18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-            <path d="M20 16.5H9.5a2 2 0 0 1-2-2V6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".75"/>
-            <rect x="3" y="5" width="5" height="4" rx="1.2" stroke="currentColor" stroke-width="1.4" opacity=".75"/>
-            <rect x="16" y="15" width="5" height="4" rx="1.2" stroke="currentColor" stroke-width="1.4"/>
-          </svg>
+          <img src="/img/logo.webp" alt="YudhaPanel Logo">
         </div>
         <div>
           <div class="brand-name">YudhaPanel</div>
@@ -205,6 +220,10 @@
       <div class="hero-copy">
         <h1>Satu panel untuk mengelola server Anda.</h1>
         <p>Kelola file, Nginx, database, proses Node.js, dan terminal dari satu tempat yang rapi.</p>
+      </div>
+
+      <div class="brand-banner">
+        <img src="/img/banner.png" alt="YudhaPanel Banner">
       </div>
 
       <div class="feature-list" aria-hidden="true">

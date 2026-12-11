@@ -7,6 +7,28 @@ const router = express.Router();
 
 const upload = multer({ dest: '/tmp/yudha-panel-uploads/' });
 
+function extractZipWithSkip(zip, outDir, skipList) {
+  const resolvedOut = path.resolve(outDir);
+  const skipSet = new Set(Array.isArray(skipList) ? skipList.map(s => String(s || '').replace(/^\/+/, '')) : []);
+  if (!skipSet.size) {
+    zip.extractAllTo(resolvedOut, true);
+    return;
+  }
+  for (const entry of zip.getEntries()) {
+    const entryRel = String(entry.entryName || '').replace(/^\/+/, '');
+    if (!entryRel) continue;
+    const targetPath = path.resolve(resolvedOut, entryRel);
+    if (!targetPath.startsWith(resolvedOut + path.sep) && targetPath !== resolvedOut) continue;
+    if (entry.isDirectory) {
+      fs.mkdirSync(targetPath, { recursive: true });
+      continue;
+    }
+    if (skipSet.has(entryRel)) continue;
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    fs.writeFileSync(targetPath, entry.getData());
+  }
+}
+
 function getZipConflicts(zip, destDir) {
   const resolvedDest = path.resolve(destDir);
   const conflicts = [];
@@ -197,6 +219,10 @@ router.post('/upload', upload.array('files'), (req, res) => {
   const destDir = path.resolve(req.body.destDir || '/var/www');
   const autoExtract = req.body.autoExtract === 'true';
   const overwriteMode = req.body.overwriteMode || 'true';
+  let skipPaths = [];
+  if (req.body.skipPaths) {
+    try { skipPaths = JSON.parse(req.body.skipPaths); } catch {}
+  }
   const rawRelPaths = req.body.relativePath;
   const relPaths = Array.isArray(rawRelPaths)
     ? rawRelPaths
@@ -232,7 +258,7 @@ router.post('/upload', upload.array('files'), (req, res) => {
       const file = uploaded[i];
       if (autoExtract && file.originalname.toLowerCase().endsWith('.zip')) {
         const zip = new AdmZip(file.path);
-        zip.extractAllTo(destDir, true);
+        extractZipWithSkip(zip, destDir, skipPaths);
         if (fs.existsSync(file.path)) fs.unlinkSync(file.path);
         continue;
       }
@@ -255,7 +281,7 @@ router.post('/upload', upload.array('files'), (req, res) => {
 });
 
 router.post('/extract', (req, res) => {
-  const { zipPath, destDir, overwrite } = req.body;
+  const { zipPath, destDir, overwrite, skipPaths } = req.body;
   try {
     const outDir = path.resolve(destDir || path.dirname(zipPath));
     const zip = new AdmZip(zipPath);
@@ -265,7 +291,7 @@ router.post('/extract', (req, res) => {
         return res.json({ needsConfirm: true, conflicts: Array.from(new Set(conflicts)) });
       }
     }
-    zip.extractAllTo(outDir, true);
+    extractZipWithSkip(zip, outDir, skipPaths);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });

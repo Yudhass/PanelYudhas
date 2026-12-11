@@ -23,6 +23,25 @@ const runFile = (bin, args) => new Promise((resolve) => {
   });
 });
 
+function getOsInfo() {
+  try {
+    const raw = fs.readFileSync('/etc/os-release', 'utf8');
+    const pick = (key) => {
+      const m = raw.match(new RegExp(`^${key}=(.+)$`, 'm'));
+      return m ? m[1].replace(/["']/g, '').trim() : '';
+    };
+    return {
+      id: pick('ID').toLowerCase(),
+      idLike: pick('ID_LIKE').toLowerCase(),
+      codename: pick('VERSION_CODENAME').toLowerCase(),
+      versionId: pick('VERSION_ID'),
+      prettyName: pick('PRETTY_NAME') || 'Linux'
+    };
+  } catch {
+    return { id: 'linux', idLike: '', codename: '', versionId: '', prettyName: 'Linux' };
+  }
+}
+
 async function getCloudflaredBin() {
   const res = await runCmd('command -v cloudflared 2>/dev/null || true');
   const p = res.stdout.trim();
@@ -74,6 +93,7 @@ router.get('/status', async (req, res) => {
       installed,
       bin,
       version,
+      os: getOsInfo(),
       serviceInstalled,
       serviceActive,
       serviceStatus,
@@ -99,29 +119,107 @@ router.get('/install/stream', (req, res) => {
     res.write(`data: ${JSON.stringify(obj)}\n\n`);
   };
 
-  const script = `
+  const osInfo = getOsInfo();
+  const isDebianLike = ['debian', 'ubuntu', 'raspbian', 'linuxmint', 'pop', 'kali', 'elementary'].includes(osInfo.id)
+    || osInfo.idLike.includes('debian')
+    || osInfo.idLike.includes('ubuntu');
+  const isRhelLike = ['rhel', 'centos', 'fedora', 'rocky', 'almalinux', 'ol'].includes(osInfo.id)
+    || osInfo.idLike.includes('rhel')
+    || osInfo.idLike.includes('fedora');
+  const isArchLike = osInfo.id === 'arch' || osInfo.idLike.includes('arch');
+  const isAlpine = osInfo.id === 'alpine';
+
+  let script = '';
+  if (isDebianLike) {
+    const repoSuite = osInfo.codename && !['trixie', 'sid', 'testing', 'noble', 'oracular', 'plucky'].includes(osInfo.codename)
+      ? osInfo.codename
+      : 'any';
+    script = `
 export DEBIAN_FRONTEND=noninteractive
-ARCH=$(dpkg --print-architecture 2>/dev/null || echo amd64)
-echo "Arsitektur terdeteksi: $ARCH"
-echo "Menambahkan repository resmi Cloudflare..."
+ARCH=$(dpkg --print-architecture 2>/dev/null || uname -m)
+case "$ARCH" in
+  x86_64) ARCH="amd64" ;;
+  aarch64) ARCH="arm64" ;;
+esac
+echo "OS terdeteksi: ${osInfo.prettyName} (${osInfo.id}${osInfo.codename ? ' ' + osInfo.codename : ''}) | Arsitektur: $ARCH"
+rm -f /etc/apt/sources.list.d/cloudflared.list /usr/share/keyrings/cloudflare-public-key.gpg
 apt-get update && apt-get install -y curl ca-certificates gnupg || true
 mkdir -p --mode=0755 /usr/share/keyrings
-if curl -fsSL https://pkg.cloudflare.com/cloudflare-public-key.gpg | tee /usr/share/keyrings/cloudflare-public-key.gpg >/dev/null; then
-  echo "deb [signed-by=/usr/share/keyrings/cloudflare-public-key.gpg] https://pkg.cloudflare.com/cloudflared any main" > /etc/apt/sources.list.d/cloudflared.list
+echo "Menambahkan repository resmi Cloudflare (suite: ${repoSuite})..."
+if curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg -o /usr/share/keyrings/cloudflare-main.gpg && [ -s /usr/share/keyrings/cloudflare-main.gpg ]; then
+  echo "deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared ${repoSuite} main" > /etc/apt/sources.list.d/cloudflared.list
   if apt-get update && apt-get install -y cloudflared; then
     echo "cloudflared berhasil dipasang via apt."
     cloudflared --version
     exit 0
   fi
 fi
-echo "Apt gagal atau tidak tersedia, mencoba install langsung dari rilis GitHub (.deb)..."
+rm -f /etc/apt/sources.list.d/cloudflared.list
+echo "Repository apt tidak kompatibel dengan ${osInfo.codename || osInfo.id}, menginstall paket .deb resmi dari rilis GitHub..."
+set -e
 curl -fsSL "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-\${ARCH}.deb" -o /tmp/cloudflared.deb
-dpkg -i /tmp/cloudflared.deb
+dpkg -i /tmp/cloudflared.deb || (apt-get install -f -y && dpkg -i /tmp/cloudflared.deb)
 rm -f /tmp/cloudflared.deb
 cloudflared --version
 `;
+  } else if (isRhelLike) {
+    script = `
+UNAME_ARCH=$(uname -m)
+case "$UNAME_ARCH" in
+  x86_64) RPM_ARCH="x86_64" ;;
+  aarch64|arm64) RPM_ARCH="aarch64" ;;
+  *) RPM_ARCH="$UNAME_ARCH" ;;
+esac
+echo "OS terdeteksi: ${osInfo.prettyName} (${osInfo.id}) | Arsitektur: $RPM_ARCH"
+PKG_MGR=$(command -v dnf || command -v yum)
+if [ -n "$PKG_MGR" ]; then
+  echo "Menambahkan repository resmi Cloudflare untuk RHEL/Fedora..."
+  if curl -fsSL https://pkg.cloudflare.com/cloudflared.repo -o /etc/yum.repos.d/cloudflared.repo; then
+    if $PKG_MGR install -y cloudflared; then
+      cloudflared --version
+      exit 0
+    fi
+  fi
+fi
+echo "Menginstall paket .rpm resmi dari rilis GitHub..."
+set -e
+curl -fsSL "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-\${RPM_ARCH}.rpm" -o /tmp/cloudflared.rpm
+rpm -Uvh --replacepkgs /tmp/cloudflared.rpm
+rm -f /tmp/cloudflared.rpm
+cloudflared --version
+`;
+  } else if (isArchLike) {
+    script = `
+set -e
+echo "OS terdeteksi: ${osInfo.prettyName} (Arch Linux)"
+pacman -Sy --noconfirm cloudflared
+cloudflared --version
+`;
+  } else if (isAlpine) {
+    script = `
+set -e
+echo "OS terdeteksi: ${osInfo.prettyName} (Alpine Linux)"
+apk add --no-cache cloudflared
+cloudflared --version
+`;
+  } else {
+    script = `
+set -e
+UNAME_ARCH=$(uname -m)
+case "$UNAME_ARCH" in
+  x86_64) BIN_ARCH="amd64" ;;
+  aarch64|arm64) BIN_ARCH="arm64" ;;
+  armv7l|armhf) BIN_ARCH="arm" ;;
+  *) BIN_ARCH="$UNAME_ARCH" ;;
+esac
+echo "OS terdeteksi: ${osInfo.prettyName} (${osInfo.id}) | Mengunduh binary Linux ($BIN_ARCH)..."
+curl -fsSL "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-\${BIN_ARCH}" -o /usr/local/bin/cloudflared
+chmod +x /usr/local/bin/cloudflared
+cloudflared --version
+`;
+  }
 
-  send({ text: 'Memulai instalasi cloudflared...\n' });
+  send({ text: `Memulai instalasi cloudflared untuk ${osInfo.prettyName}...\n` });
 
   const child = spawn('bash', ['-lc', script], {
     env: { ...process.env, DEBIAN_FRONTEND: 'noninteractive' }
@@ -160,7 +258,23 @@ router.post('/uninstall', async (req, res) => {
   if (bin) {
     await runFile(bin, ['service', 'uninstall']);
   }
-  const r = await runCmd('DEBIAN_FRONTEND=noninteractive systemctl stop cloudflared 2>/dev/null || true; apt-get remove -y cloudflared 2>/dev/null || dpkg -r cloudflared 2>/dev/null || true');
+
+  const uninstallScript = `
+systemctl stop cloudflared 2>/dev/null || true
+if command -v apt-get >/dev/null 2>&1; then
+  DEBIAN_FRONTEND=noninteractive apt-get remove -y cloudflared 2>/dev/null || dpkg -r cloudflared 2>/dev/null || true
+elif command -v dnf >/dev/null 2>&1; then
+  dnf remove -y cloudflared 2>/dev/null || true
+elif command -v yum >/dev/null 2>&1; then
+  yum remove -y cloudflared 2>/dev/null || true
+elif command -v pacman >/dev/null 2>&1; then
+  pacman -R --noconfirm cloudflared 2>/dev/null || true
+elif command -v apk >/dev/null 2>&1; then
+  apk del cloudflared 2>/dev/null || true
+fi
+rm -f /usr/local/bin/cloudflared /etc/apt/sources.list.d/cloudflared.list
+`;
+  const r = await runCmd(uninstallScript);
   if (!r.ok) {
     return res.status(500).json({ error: r.stderr || r.stdout || 'Gagal menghapus cloudflared' });
   }
@@ -179,13 +293,14 @@ router.post('/service/install', async (req, res) => {
     .replace(/^cloudflared\s+/i, '')
     .replace(/^service\s+/i, '')
     .replace(/^install\s+/i, '')
+    .replace(/^["']|["']$/g, '')
+    .replace(/\s+/g, '')
     .trim();
 
-  if (!token || !/^[A-Za-z0-9._-]+$/.test(token) || token.length < 20) {
+  if (!token || !/^[A-Za-z0-9._+/=-]+$/.test(token) || token.length < 20) {
     return res.status(400).json({ error: 'Token Cloudflare Tunnel tidak valid. Paste token atau perintah "cloudflared service install <token>".' });
   }
 
-  // Uninstall existing service if present so reinstall works cleanly
   await runFile(bin, ['service', 'uninstall']);
   const inst = await runFile(bin, ['service', 'install', token]);
   if (!inst.ok) {
@@ -260,7 +375,6 @@ router.post('/quick/start', async (req, res) => {
     quickTunnel.running = false;
   });
 
-  // Wait briefly (up to 5s) for trycloudflare.com URL to appear
   await new Promise((resolve) => {
     const start = Date.now();
     const timer = setInterval(() => {

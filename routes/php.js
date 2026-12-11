@@ -375,6 +375,7 @@ function buildPhpVhostConfig({ domain, port, rootPath, phpVersion }) {
 
   return `server {
     listen ${safePort};
+    listen [::]:${safePort};
     server_name ${safeDomain};
     root ${safeRoot};
     index index.php index.html index.htm;
@@ -523,6 +524,326 @@ router.delete('/projects/:name', async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+});
+
+
+function readIniDirectives(iniPath) {
+  const defaults = {
+    upload_max_filesize: '2M',
+    post_max_size: '8M',
+    memory_limit: '128M',
+    max_execution_time: '30',
+    display_errors: 'Off'
+  };
+  if (!iniPath || !fs.existsSync(iniPath)) return defaults;
+  try {
+    const raw = fs.readFileSync(iniPath, 'utf8');
+    const out = { ...defaults };
+    for (const key of Object.keys(defaults)) {
+      const m = raw.match(new RegExp(`^\\s*${key}\\s*=\\s*([^;\r\n]+)`, 'm'));
+      if (m) out[key] = m[1].trim();
+    }
+    return out;
+  } catch {
+    return defaults;
+  }
+}
+
+function updateIniDirectives(iniPath, updates) {
+  let raw = fs.readFileSync(iniPath, 'utf8');
+  for (const [key, val] of Object.entries(updates)) {
+    const cleanVal = String(val || '').replace(/[\r\n;]/g, '').trim();
+    if (!cleanVal) continue;
+    const re = new RegExp(`^\\s*;?\\s*${key}\\s*=.*$`, 'm');
+    if (re.test(raw)) {
+      raw = raw.replace(re, `${key} = ${cleanVal}`);
+    } else {
+      raw += `\n${key} = ${cleanVal}\n`;
+    }
+  }
+  fs.writeFileSync(iniPath, raw, 'utf8');
+}
+
+function resolveProjectDirs(rootPath) {
+  const resolvedRoot = path.resolve(rootPath || '/var/www');
+  let baseDir = resolvedRoot;
+  if (path.basename(resolvedRoot) === 'public') {
+    const parent = path.dirname(resolvedRoot);
+    if (
+      fs.existsSync(path.join(parent, 'composer.json')) ||
+      fs.existsSync(path.join(parent, 'artisan')) ||
+      fs.existsSync(path.join(parent, '.env'))
+    ) {
+      baseDir = parent;
+    }
+  }
+  return { rootPath: resolvedRoot, baseDir };
+}
+
+router.get('/projects/:name/detail', async (req, res) => {
+  const safeName = path.basename(req.params.name);
+  const availPath = path.join(availDir, safeName);
+  if (!fs.existsSync(availPath)) {
+    return res.status(404).json({ error: 'Konfigurasi projek tidak ditemukan' });
+  }
+
+  try {
+    const rawConfig = fs.readFileSync(availPath, 'utf8');
+    const enabled = fs.existsSync(path.join(enabledDir, safeName));
+    const listenMatch = rawConfig.match(/^\s*listen\s+(\d+)/m);
+    const domainMatch = rawConfig.match(/^\s*server_name\s+([^;]+);/m);
+    const rootMatch = rawConfig.match(/^\s*root\s+([^;]+);/m);
+    const phpMatch = rawConfig.match(/php(\d+\.\d+)-fpm\.sock/);
+    const bodyMatch = rawConfig.match(/^\s*client_max_body_size\s+([^;]+);/m);
+
+    const rootPath = rootMatch ? rootMatch[1].trim() : '/var/www';
+    const phpVersion = phpMatch ? phpMatch[1] : '';
+    const { baseDir } = resolveProjectDirs(rootPath);
+
+    let envPath = path.join(baseDir, '.env');
+    if (!fs.existsSync(envPath) && fs.existsSync(path.join(rootPath, '.env'))) {
+      envPath = path.join(rootPath, '.env');
+    }
+    const envExists = fs.existsSync(envPath);
+    let envContent = '';
+    if (envExists) {
+      try { envContent = fs.readFileSync(envPath, 'utf8'); } catch {}
+    }
+
+    const iniPath = phpVersion ? `/etc/php/${phpVersion}/fpm/php.ini` : '';
+    const phpIni = readIniDirectives(iniPath);
+    let fpmStatus = 'not-installed';
+    if (phpVersion) {
+      const sRes = await runCmd(`systemctl is-active php${phpVersion}-fpm 2>/dev/null || true`);
+      fpmStatus = sRes.stdout.trim() || 'inactive';
+    }
+
+    res.json({
+      name: safeName,
+      enabled,
+      port: listenMatch ? listenMatch[1] : '80',
+      domain: domainMatch ? domainMatch[1].trim() : '_',
+      rootPath,
+      baseDir,
+      phpVersion,
+      fpmStatus,
+      clientMaxBodySize: bodyMatch ? bodyMatch[1].trim() : '100M',
+      rawConfig,
+      iniPath,
+      phpIni,
+      hasComposer: fs.existsSync(path.join(baseDir, 'composer.json')),
+      hasArtisan: fs.existsSync(path.join(baseDir, 'artisan')),
+      env: {
+        exists: envExists,
+        path: envPath,
+        content: envContent
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.put('/projects/:name/nginx', async (req, res) => {
+  const safeName = path.basename(req.params.name);
+  const availPath = path.join(availDir, safeName);
+  if (!fs.existsSync(availPath)) {
+    return res.status(404).json({ error: 'Konfigurasi projek tidak ditemukan' });
+  }
+
+  const prevConfig = fs.readFileSync(availPath, 'utf8');
+  try {
+    let nextConfig = '';
+    if (typeof req.body?.rawConfig === 'string' && req.body.rawConfig.trim()) {
+      nextConfig = req.body.rawConfig;
+    } else {
+      const { domain, port, rootPath, phpVersion, clientMaxBodySize } = req.body || {};
+      const safePort = String(port || '80').replace(/[^0-9]/g, '') || '80';
+      const safeDomain = String(domain || '_').trim() || '_';
+      const safeRoot = path.resolve(String(rootPath || '/var/www/html').trim());
+      const safeBody = String(clientMaxBodySize || '100M').replace(/[^a-zA-Z0-9]/g, '') || '100M';
+      const sock = phpVersion ? `/run/php/php${phpVersion}-fpm.sock` : '/run/php/php-fpm.sock';
+      fs.mkdirSync(safeRoot, { recursive: true });
+      nextConfig = `server {
+    listen ${safePort};
+    listen [::]:${safePort};
+    server_name ${safeDomain};
+    root ${safeRoot};
+    index index.php index.html index.htm;
+
+    client_max_body_size ${safeBody};
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \\.php$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:${sock};
+    }
+
+    location ~ /\\.ht {
+        deny all;
+    }
+}
+`;
+    }
+
+    fs.writeFileSync(availPath, nextConfig, 'utf8');
+    const testRes = await runCmd('nginx -t');
+    if (!testRes.ok) {
+      fs.writeFileSync(availPath, prevConfig, 'utf8');
+      return res.status(400).json({ error: testRes.stderr || testRes.stdout || 'Konfigurasi Nginx tidak valid (dikembalikan ke konfigurasi sebelumnya)' });
+    }
+    await runCmd('systemctl reload nginx');
+    res.json({ success: true });
+  } catch (err) {
+    try { fs.writeFileSync(availPath, prevConfig, 'utf8'); } catch {}
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/projects/:name/php-ini', async (req, res) => {
+  const { version, upload_max_filesize, post_max_size, memory_limit, max_execution_time, display_errors } = req.body || {};
+  if (!isValidVersion(version)) {
+    return res.status(400).json({ error: 'Versi PHP tidak valid' });
+  }
+  const iniPath = `/etc/php/${version}/fpm/php.ini`;
+  if (!fs.existsSync(iniPath)) {
+    return res.status(404).json({ error: `File ${iniPath} tidak ditemukan` });
+  }
+  try {
+    updateIniDirectives(iniPath, {
+      upload_max_filesize,
+      post_max_size,
+      memory_limit,
+      max_execution_time,
+      display_errors
+    });
+    const r = await runCmd(`systemctl restart php${version}-fpm`);
+    if (!r.ok) {
+      return res.status(500).json({ error: r.stderr || r.stdout || `php.ini tersimpan, namun gagal restart php${version}-fpm` });
+    }
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/projects/:name/env', (req, res) => {
+  const safeName = path.basename(req.params.name);
+  const availPath = path.join(availDir, safeName);
+  if (!fs.existsSync(availPath)) {
+    return res.status(404).json({ error: 'Konfigurasi projek tidak ditemukan' });
+  }
+  try {
+    const rawConfig = fs.readFileSync(availPath, 'utf8');
+    const rootMatch = rawConfig.match(/^\s*root\s+([^;]+);/m);
+    const rootPath = rootMatch ? rootMatch[1].trim() : '/var/www';
+    const { baseDir } = resolveProjectDirs(rootPath);
+    const envPath = path.join(baseDir, '.env');
+    fs.writeFileSync(envPath, String(req.body?.content || ''), 'utf8');
+    res.json({ success: true, path: envPath });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/projects/:name/fix-permissions', async (req, res) => {
+  const safeName = path.basename(req.params.name);
+  const availPath = path.join(availDir, safeName);
+  if (!fs.existsSync(availPath)) {
+    return res.status(404).json({ error: 'Konfigurasi projek tidak ditemukan' });
+  }
+  try {
+    const rawConfig = fs.readFileSync(availPath, 'utf8');
+    const rootMatch = rawConfig.match(/^\s*root\s+([^;]+);/m);
+    const rootPath = rootMatch ? rootMatch[1].trim() : '/var/www';
+    const { baseDir } = resolveProjectDirs(rootPath);
+    const cmd = `chown -R www-data:www-data "${baseDir}" && ([ -d "${baseDir}/storage" ] && chmod -R 775 "${baseDir}/storage" || true) && ([ -d "${baseDir}/bootstrap/cache" ] && chmod -R 775 "${baseDir}/bootstrap/cache" || true)`;
+    const r = await runCmd(cmd);
+    if (!r.ok) return res.status(500).json({ error: r.stderr || r.stdout || 'Gagal mengatur permission' });
+    res.json({ success: true, baseDir });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/projects/:name/run-cmd', async (req, res) => {
+  const safeName = path.basename(req.params.name);
+  const availPath = path.join(availDir, safeName);
+  if (!fs.existsSync(availPath)) {
+    return res.status(404).json({ error: 'Konfigurasi projek tidak ditemukan' });
+  }
+  const command = String(req.body?.command || '').trim();
+  if (!command) return res.status(400).json({ error: 'Perintah tidak boleh kosong' });
+
+  try {
+    const rawConfig = fs.readFileSync(availPath, 'utf8');
+    const rootMatch = rawConfig.match(/^\s*root\s+([^;]+);/m);
+    const phpMatch = rawConfig.match(/php(\d+\.\d+)-fpm\.sock/);
+    const rootPath = rootMatch ? rootMatch[1].trim() : '/var/www';
+    const { baseDir } = resolveProjectDirs(rootPath);
+    const phpBin = (phpMatch && fs.existsSync(`/usr/bin/php${phpMatch[1]}`)) ? `php${phpMatch[1]}` : 'php';
+
+    let finalCmd = command;
+    if (finalCmd.startsWith('php ')) finalCmd = `${phpBin} ${finalCmd.slice(4)}`;
+    const r = await runCmd(`cd "${baseDir}" && COMPOSER_ALLOW_SUPERUSER=1 ${finalCmd} 2>&1`);
+    res.json({ ok: r.ok, output: r.stdout || r.stderr || '(Selesai tanpa output)' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/projects/:name/logs', async (req, res) => {
+  const safeName = path.basename(req.params.name);
+  const availPath = path.join(availDir, safeName);
+  let errorLogFile = '/var/log/nginx/error.log';
+  let accessLogFile = '/var/log/nginx/access.log';
+  let phpVersion = '';
+  let rootPath = '/var/www';
+
+  if (fs.existsSync(availPath)) {
+    const raw = fs.readFileSync(availPath, 'utf8');
+    const errMatch = raw.match(/^\s*error_log\s+([^;\s]+)/m);
+    const accMatch = raw.match(/^\s*access_log\s+([^;\s]+)/m);
+    const phpMatch = raw.match(/php(\d+\.\d+)-fpm\.sock/);
+    const rootMatch = raw.match(/^\s*root\s+([^;]+);/m);
+    if (errMatch && errMatch[1] !== 'off' && fs.existsSync(errMatch[1])) errorLogFile = errMatch[1];
+    if (accMatch && accMatch[1] !== 'off' && fs.existsSync(accMatch[1])) accessLogFile = accMatch[1];
+    if (phpMatch) phpVersion = phpMatch[1];
+    if (rootMatch) rootPath = rootMatch[1].trim();
+  }
+
+  const { baseDir } = resolveProjectDirs(rootPath);
+  const appLogCandidates = [
+    path.join(baseDir, 'storage', 'logs', 'laravel.log'),
+    path.join(baseDir, 'error_log'),
+    path.join(rootPath, 'error_log')
+  ];
+  const appLogFile = appLogCandidates.find((p) => fs.existsSync(p)) || '';
+
+  const [errRes, accRes, fpmRes, appRes] = await Promise.all([
+    runCmd(`tail -n 80 "${errorLogFile}" 2>&1 || true`),
+    runCmd(`tail -n 80 "${accessLogFile}" 2>&1 || true`),
+    phpVersion
+      ? runCmd(`journalctl -u php${phpVersion}-fpm -n 60 --no-pager 2>&1 || true`)
+      : Promise.resolve({ stdout: '' }),
+    appLogFile
+      ? runCmd(`tail -n 80 "${appLogFile}" 2>&1 || true`)
+      : Promise.resolve({ stdout: '' })
+  ]);
+
+  res.json({
+    errorLogFile,
+    errorLogs: errRes.stdout.trim(),
+    accessLogFile,
+    accessLogs: accRes.stdout.trim(),
+    fpmUnit: phpVersion ? `php${phpVersion}-fpm` : '',
+    fpmLogs: fpmRes.stdout.trim(),
+    appLogFile,
+    appLogs: appRes.stdout.trim()
+  });
 });
 
 module.exports = router;

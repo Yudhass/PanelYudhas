@@ -141,6 +141,7 @@ $cfg['SaveDir'] = '';
 
   const nginxConf = `server {
     listen ${port || 8081};
+    listen [::]:${port || 8081};
     server_name ${domain || '_'};
     root ${pmaDir};
     index index.php index.html;

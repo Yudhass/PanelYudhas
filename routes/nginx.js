@@ -42,6 +42,7 @@ router.post('/sites', (req, res) => {
   if (type === 'proxy') {
     config = `server {
     listen 80;
+    listen [::]:80;
     server_name ${domain};
 
     client_max_body_size 100M;
@@ -63,6 +64,7 @@ router.post('/sites', (req, res) => {
     const sock = phpSocket || '/run/php/php-fpm.sock';
     config = `server {
     listen 80;
+    listen [::]:80;
     server_name ${domain};
     root ${rootPath || '/var/www/html'};
     index index.php index.html index.htm;

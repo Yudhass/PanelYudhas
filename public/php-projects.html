@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Projek PHP - YudhaPanel</title>
+  <link rel="icon" type="image/webp" href="/img/logo.webp">
+  <link rel="apple-touch-icon" href="/img/logo.webp">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -44,14 +46,9 @@
       <div class="p-4">
         <div class="flex items-center justify-between gap-3 px-2 py-2 mb-2">
           <div class="flex items-center gap-3 min-w-0">
-            <div class="w-9 h-9 rounded-lg bg-[#1D2A2A] border border-[#2E4A43] flex items-center justify-center shrink-0">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M4 7.5h10.5a2 2 0 0 1 2 2V18" stroke="#3DD6B3" stroke-width="1.6" stroke-linecap="round"/>
-                <path d="M20 16.5H9.5a2 2 0 0 1-2-2V6" stroke="#9FE8D6" stroke-width="1.6" stroke-linecap="round"/>
-                <rect x="3" y="5" width="5" height="4" rx="1.2" stroke="#9FE8D6" stroke-width="1.4"/>
-                <rect x="16" y="15" width="5" height="4" rx="1.2" stroke="#3DD6B3" stroke-width="1.4"/>
-              </svg>
-            </div>
+            <div class="w-9 h-9 rounded-lg bg-[#1D2A2A] border border-[#2E4A43] flex items-center justify-center shrink-0 overflow-hidden">
+          <img src="/img/logo.webp" alt="YudhaPanel" class="w-full h-full object-cover">
+        </div>
             <div class="min-w-0">
               <h1 class="text-[15px] font-semibold text-[#F1F5F8] leading-tight truncate">YudhaPanel</h1>
               <p class="text-[11px] text-[#7E8D9C] truncate">Ubuntu Server Control</p>
@@ -64,6 +61,10 @@
 
         <div class="group-label">Workspace</div>
         <nav class="space-y-1">
+          <a href="/monitor" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+            <span>Monitor</span>
+          </a>
           <a href="/files" class="nav-btn">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l1.8 2H19.5A1.5 1.5 0 0 1 21 9.5v7a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5v-9Z"/></svg>
             <span>File Manager</span>
@@ -139,13 +140,15 @@
           <button onclick="openSidebar()" class="btn btn-ghost btn-sm !p-2" aria-label="Buka menu">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
           </button>
+          <img src="/img/logo.webp" alt="YudhaPanel" class="w-6 h-6 rounded-md object-cover border border-[#2E4A43] shrink-0">
           <span class="font-semibold text-[15px] text-[#F1F5F8]">YudhaPanel</span>
         </div>
         <button onclick="logout()" class="btn btn-ghost btn-sm">Keluar</button>
       </header>
 
       <main class="flex-1 content-pad w-full">
-        <section id="tab-php-projects" class="tab-panel space-y-5">
+        <!-- Overview: List & Create -->
+        <section id="php-projects-overview" class="tab-panel space-y-5">
           <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div class="section-head mb-0">
               <h2>Projek PHP</h2>
@@ -190,7 +193,7 @@
                 <label class="block text-xs text-[#8B99A7] mb-1.5">Folder root projek (Document Root)</label>
                 <div class="flex gap-2">
                   <input id="php-proj-root" placeholder="/var/www/my-php-app/public" class="input-field mono !text-xs flex-1 min-w-0">
-                  <button type="button" onclick="openPhpFolderModal()" class="btn btn-secondary btn-sm shrink-0 inline-flex items-center gap-1.5">
+                  <button type="button" onclick="openPhpFolderModal('php-proj-root')" class="btn btn-secondary btn-sm shrink-0 inline-flex items-center gap-1.5">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3DD6B3" stroke-width="1.8"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l1.8 2H19.5A1.5 1.5 0 0 1 21 9.5v7a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5v-9Z"/></svg>
                     <span>Pilih</span>
                   </button>
@@ -205,11 +208,274 @@
             <div class="flex items-center justify-between gap-3">
               <div>
                 <h3 class="text-base font-semibold text-[#F1F5F8]">Daftar Projek PHP</h3>
-                <p class="text-xs text-[#7E8D9C] mt-1">Ganti versi PHP tiap projek secara langsung tanpa mengedit file konfigurasi manual.</p>
+                <p class="text-xs text-[#7E8D9C] mt-1">Buka projek, ganti versi PHP, atau masuk ke Detail untuk pengaturan lengkap.</p>
               </div>
               <button onclick="loadPhpProjects()" class="btn btn-ghost btn-sm">Refresh</button>
             </div>
             <div id="php-projects-list" class="space-y-2 text-sm"></div>
+          </div>
+        </section>
+
+        <!-- Project Detail View -->
+        <section id="php-project-detail" class="hidden space-y-5">
+          <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div class="space-y-1.5">
+              <button type="button" onclick="closeProjectDetail()" class="btn btn-ghost btn-sm !px-2.5">
+                <span>&larr; Kembali ke Daftar Projek</span>
+              </button>
+              <div class="flex items-center gap-2.5 flex-wrap pt-1">
+                <h2 id="pd-title" class="text-2xl font-bold text-[#F1F5F8] mono">projek.conf</h2>
+                <span id="pd-status-badge" class="badge badge-on">Enabled</span>
+                <span id="pd-php-badge" class="badge badge-on">PHP 8.3</span>
+              </div>
+              <p id="pd-subtitle" class="text-xs text-[#8B99A7] mono break-all"></p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <a id="pd-open-btn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
+                <span>Buka di Tab Baru</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/></svg>
+              </a>
+              <a id="pd-fm-btn" href="/files" class="btn btn-secondary btn-sm">File Manager</a>
+              <a id="pd-term-btn" href="/terminal" class="btn btn-secondary btn-sm">Terminal</a>
+              <button id="pd-toggle-btn" type="button" onclick="toggleCurrentProject()" class="btn btn-ghost btn-sm">Disable</button>
+            </div>
+          </div>
+
+          <!-- Detail Tabs -->
+          <div class="flex items-center gap-2 flex-wrap border-b border-[#27323D] pb-3">
+            <button type="button" data-pd-tab="php" onclick="switchPdTab('php')" class="pd-tab-btn btn btn-primary btn-sm">PHP &amp; FPM</button>
+            <button type="button" data-pd-tab="nginx" onclick="switchPdTab('nginx')" class="pd-tab-btn btn btn-secondary btn-sm">Nginx &amp; Vhost</button>
+            <button type="button" data-pd-tab="db" onclick="switchPdTab('db')" class="pd-tab-btn btn btn-secondary btn-sm">Database &amp; .env</button>
+            <button type="button" data-pd-tab="tools" onclick="switchPdTab('tools')" class="pd-tab-btn btn btn-secondary btn-sm">Tools &amp; Log</button>
+          </div>
+
+          <!-- Tab 1: PHP & FPM -->
+          <div id="pd-panel-php" class="pd-panel space-y-4">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div class="lg:col-span-5 card p-4 sm:p-5 space-y-4">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Versi PHP &amp; Layanan FPM</h3>
+                  <p class="text-xs text-[#7E8D9C] mt-1">Ubah versi PHP projek ini dan kontrol service PHP-FPM.</p>
+                </div>
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Versi PHP Aktif</label>
+                  <div class="flex gap-2">
+                    <select id="pd-php-version" class="input-field mono flex-1"></select>
+                    <button type="button" onclick="saveDetailPhpVersion()" class="btn btn-primary shrink-0">Terapkan</button>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between gap-2 py-2 border-y border-[#24303A] text-xs">
+                  <span class="text-[#8B99A7]">Status PHP-FPM</span>
+                  <span id="pd-fpm-badge" class="badge badge-on">active</span>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" onclick="detailFpmAction('start')" class="btn btn-secondary btn-sm">Start FPM</button>
+                  <button type="button" onclick="detailFpmAction('restart')" class="btn btn-secondary btn-sm">Restart FPM</button>
+                  <button type="button" onclick="detailFpmAction('stop')" class="btn btn-ghost btn-sm">Stop FPM</button>
+                  <a href="/php" class="btn btn-ghost btn-sm">PHP Manager &rarr;</a>
+                </div>
+                <div class="pt-2 border-t border-[#24303A] space-y-2">
+                  <label class="block text-xs text-[#8B99A7]">Install Cepat Ekstensi PHP</label>
+                  <div class="flex gap-2">
+                    <input id="pd-ext-input" class="input-field mono !text-xs flex-1" placeholder="contoh: redis, imagick, gd">
+                    <button type="button" onclick="installDetailPhpExt()" class="btn btn-secondary btn-sm shrink-0">Install</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="lg:col-span-7 card p-4 sm:p-5 space-y-4">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Pengaturan php.ini (FPM)</h3>
+                  <p id="pd-ini-path" class="text-xs text-[#7E8D9C] mono mt-1"></p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">upload_max_filesize</label>
+                    <input id="pd-ini-upload" class="input-field mono" placeholder="64M">
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">post_max_size</label>
+                    <input id="pd-ini-post" class="input-field mono" placeholder="64M">
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">memory_limit</label>
+                    <input id="pd-ini-memory" class="input-field mono" placeholder="256M">
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">max_execution_time (detik)</label>
+                    <input id="pd-ini-timeout" class="input-field mono" placeholder="120">
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">display_errors</label>
+                    <select id="pd-ini-errors" class="input-field mono">
+                      <option value="Off">Off (Produksi)</option>
+                      <option value="On">On (Debugging)</option>
+                    </select>
+                  </div>
+                </div>
+                <button type="button" onclick="saveDetailPhpIni()" class="btn btn-primary">Simpan php.ini &amp; Restart FPM</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Nginx & Vhost -->
+          <div id="pd-panel-nginx" class="pd-panel hidden space-y-4">
+            <div class="card p-4 sm:p-5 space-y-4">
+              <div>
+                <h3 class="text-base font-semibold text-[#F1F5F8]">Pengaturan Virtual Host Nginx</h3>
+                <p class="text-xs text-[#7E8D9C] mt-1">Ubah domain, port, document root, atau batas ukuran upload Nginx.</p>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Domain / Server Name</label>
+                  <input id="pd-ng-domain" class="input-field mono !text-xs">
+                </div>
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Port</label>
+                  <input id="pd-ng-port" class="input-field mono !text-xs">
+                </div>
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">client_max_body_size</label>
+                  <input id="pd-ng-body" class="input-field mono !text-xs" placeholder="100M">
+                </div>
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Document Root</label>
+                  <div class="flex gap-1.5">
+                    <input id="pd-ng-root" class="input-field mono !text-xs flex-1 min-w-0">
+                    <button type="button" onclick="openPhpFolderModal('pd-ng-root')" class="btn btn-secondary btn-sm shrink-0">Pilih</button>
+                  </div>
+                </div>
+              </div>
+              <button type="button" onclick="saveDetailNginxForm()" class="btn btn-primary">Simpan Pengaturan &amp; Reload Nginx</button>
+            </div>
+
+            <div class="card p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Editor Konfigurasi Nginx (Raw)</h3>
+                  <p class="text-xs text-[#7E8D9C] mt-0.5">Edit langsung file konfigurasi virtual host (otomatis rollback jika <span class="mono">nginx -t</span> gagal).</p>
+                </div>
+                <button type="button" onclick="saveDetailNginxRaw()" class="btn btn-secondary btn-sm">Simpan Raw Config &amp; Reload</button>
+              </div>
+              <textarea id="pd-ng-raw" rows="14" class="input-field mono !text-xs leading-relaxed"></textarea>
+            </div>
+          </div>
+
+          <!-- Tab 3: Database & .env -->
+          <div id="pd-panel-db" class="pd-panel hidden space-y-4">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div class="lg:col-span-5 card p-4 sm:p-5 space-y-4">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 class="text-base font-semibold text-[#F1F5F8]">Database MariaDB</h3>
+                    <p class="text-xs text-[#7E8D9C] mt-1">Buat database &amp; user baru untuk projek ini.</p>
+                  </div>
+                  <div class="flex gap-1.5">
+                    <a href="/phpmyadmin" target="_blank" class="btn btn-secondary btn-sm">phpMyAdmin</a>
+                    <a href="/mariadb" class="btn btn-ghost btn-sm">Kelola</a>
+                  </div>
+                </div>
+
+                <div class="space-y-2.5">
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1">Nama Database Baru</label>
+                    <input id="pd-db-name" class="input-field mono !text-xs" placeholder="db_projek">
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1">Username DB (opsional)</label>
+                    <input id="pd-db-user" class="input-field mono !text-xs" placeholder="user_projek">
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1">Password DB</label>
+                    <input id="pd-db-pass" type="password" class="input-field mono !text-xs" placeholder="password kuat">
+                  </div>
+                  <button type="button" onclick="createDetailDatabase()" class="btn btn-primary w-full">Buat Database &amp; User</button>
+                </div>
+
+                <div class="pt-2 border-t border-[#24303A]">
+                  <div class="text-xs text-[#8B99A7] mb-2">Daftar Database Terpasang</div>
+                  <div id="pd-db-list" class="flex flex-wrap gap-1.5 text-xs"></div>
+                </div>
+              </div>
+
+              <div class="lg:col-span-7 card p-4 sm:p-5 space-y-3">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <div>
+                    <h3 class="text-base font-semibold text-[#F1F5F8]">Editor File .env</h3>
+                    <p id="pd-env-path" class="text-xs text-[#7E8D9C] mono mt-0.5"></p>
+                  </div>
+                  <button type="button" onclick="saveDetailEnv()" class="btn btn-primary btn-sm">Simpan .env</button>
+                </div>
+                <textarea id="pd-env-content" rows="15" class="input-field mono !text-xs leading-relaxed" placeholder="APP_NAME=ProjekPHP&#10;DB_CONNECTION=mysql&#10;DB_HOST=127.0.0.1&#10;DB_PORT=3306&#10;DB_DATABASE=db_projek&#10;DB_USERNAME=root&#10;DB_PASSWORD="></textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 4: Tools & Log -->
+          <div id="pd-panel-tools" class="pd-panel hidden space-y-4">
+            <div class="card p-4 sm:p-5 space-y-4">
+              <div>
+                <h3 class="text-base font-semibold text-[#F1F5F8]">Permission &amp; Perintah Projek</h3>
+                <p class="text-xs text-[#7E8D9C] mt-1">Atur kepemilikan folder (<span class="mono">www-data</span>) dan jalankan Composer / Artisan di folder projek.</p>
+              </div>
+
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="fixDetailPermissions()" class="btn btn-secondary btn-sm">Fix Permission (www-data)</button>
+                <button type="button" onclick="runDetailCmd('composer install --no-interaction')" class="btn btn-secondary btn-sm">composer install</button>
+                <button type="button" onclick="runDetailCmd('php artisan migrate --force')" class="btn btn-secondary btn-sm">artisan migrate</button>
+                <button type="button" onclick="runDetailCmd('php artisan optimize:clear')" class="btn btn-secondary btn-sm">artisan optimize:clear</button>
+                <button type="button" onclick="runDetailCmd('php artisan key:generate')" class="btn btn-secondary btn-sm">artisan key:generate</button>
+              </div>
+
+              <div class="flex gap-2">
+                <input id="pd-custom-cmd" class="input-field mono !text-xs flex-1" placeholder="Perintah kustom (mis: php -v atau composer dump-autoload)">
+                <button type="button" onclick="runDetailCustomCmd()" class="btn btn-primary btn-sm shrink-0">Jalankan</button>
+              </div>
+
+              <pre id="pd-cmd-output" class="bg-[#0F1419] border border-[#2A3440] rounded-lg p-3 text-xs mono h-44 overflow-auto text-[#C9D5E1] whitespace-pre-wrap break-words">Output perintah akan tampil di sini.</pre>
+            </div>
+
+            <div class="flex items-center justify-between gap-3 flex-wrap">
+              <div>
+                <h3 class="text-base font-semibold text-[#F1F5F8]">Log Proses &amp; Log Error</h3>
+                <p class="text-xs text-[#7E8D9C] mt-0.5">Pantau aktivitas request, proses PHP-FPM, dan error server/aplikasi secara langsung.</p>
+              </div>
+              <div class="flex items-center gap-3">
+                <label class="flex items-center gap-2 text-xs text-[#C9D5E1] cursor-pointer">
+                  <input type="checkbox" id="pd-log-autorefresh" onchange="toggleDetailLogAutoRefresh()" class="accent-[#3DD6B3]">
+                  <span>Auto-refresh (3 dtk)</span>
+                </label>
+                <button type="button" onclick="loadDetailLogs()" class="btn btn-secondary btn-sm">Muat Ulang Log</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <!-- Log Proses -->
+              <div class="card p-4 sm:p-5 space-y-3">
+                <div>
+                  <h4 class="text-sm font-semibold text-[#7BE3C9]">Log Proses (Access &amp; PHP-FPM)</h4>
+                  <p id="pd-access-log-file" class="text-[11px] text-[#7E8D9C] mono mt-0.5"></p>
+                </div>
+                <pre id="pd-access-logs" class="bg-[#0F1419] border border-[#2A3440] rounded-lg p-3 text-xs mono h-52 overflow-auto text-[#C9D5E1] whitespace-pre-wrap break-words">Memuat log proses...</pre>
+                <div>
+                  <div id="pd-fpm-log-label" class="text-[11px] text-[#8B99A7] mono mb-1">Service PHP-FPM</div>
+                  <pre id="pd-fpm-logs" class="bg-[#0F1419] border border-[#2A3440] rounded-lg p-3 text-xs mono h-44 overflow-auto text-[#C9D5E1] whitespace-pre-wrap break-words">Memuat log PHP-FPM...</pre>
+                </div>
+              </div>
+
+              <!-- Log Error -->
+              <div class="card p-4 sm:p-5 space-y-3">
+                <div>
+                  <h4 class="text-sm font-semibold text-[#F28B83]">Log Error (Nginx &amp; Aplikasi)</h4>
+                  <p id="pd-log-file" class="text-[11px] text-[#7E8D9C] mono mt-0.5"></p>
+                </div>
+                <pre id="pd-nginx-logs" class="bg-[#0F1419] border border-[#2A3440] rounded-lg p-3 text-xs mono h-52 overflow-auto text-[#F2B8B5] whitespace-pre-wrap break-words">Memuat log error...</pre>
+                <div id="pd-app-log-wrap">
+                  <div id="pd-app-log-file" class="text-[11px] text-[#8B99A7] mono mb-1">Log Error Aplikasi</div>
+                  <pre id="pd-app-logs" class="bg-[#0F1419] border border-[#2A3440] rounded-lg p-3 text-xs mono h-44 overflow-auto text-[#F2B8B5] whitespace-pre-wrap break-words">Tidak ada file log aplikasi (storage/logs/laravel.log / error_log).</pre>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
       </main>
@@ -245,6 +511,6 @@
   </div>
 
   <script src="/js/common.js"></script>
-  <script src="/js/php-projects.js?v=1"></script>
+  <script src="/js/php-projects.js?v=2"></script>
 </body>
 </html>

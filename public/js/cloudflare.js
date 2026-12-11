@@ -36,6 +36,10 @@ async function loadCloudflare() {
       ${svcBadge}
     </div>
     <div class="py-2 border-b border-[#24303A]">
+      <div class="text-[#8B99A7] mb-1">Sistem Operasi</div>
+      <div class="mono text-[12px] text-[#C9D5E1] break-all">${escapeHtml(data.os?.prettyName || '-')}</div>
+    </div>
+    <div class="py-2 border-b border-[#24303A]">
       <div class="text-[#8B99A7] mb-1">Versi</div>
       <div class="mono text-[12px] text-[#C9D5E1] break-all">${escapeHtml(data.version || '-')}</div>
     </div>

@@ -522,17 +522,108 @@ function uploadSingleFile(item, destDir, autoExtract, onProgress) {
   });
 }
 
+function ensureConflictModal() {
+  if (document.getElementById('fm-conflict-backdrop')) return;
+  const el = document.createElement('div');
+  el.id = 'fm-conflict-backdrop';
+  el.className = 'yp-backdrop';
+  el.innerHTML = `
+    <div class="yp-modal" role="dialog" aria-modal="true" style="max-width:580px;width:100%;">
+      <div class="flex items-start justify-between gap-3 mb-2">
+        <div>
+          <h3 class="yp-modal-title !mb-1">Konfirmasi Timpa File</h3>
+          <p id="fm-conflict-desc" class="text-xs text-[#9AA8B6] leading-relaxed"></p>
+        </div>
+        <button type="button" id="fm-conflict-close" class="btn btn-ghost btn-sm !p-1.5" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="flex items-center justify-between gap-2 my-2.5 flex-wrap">
+        <input id="fm-conflict-filter" type="text" class="input-field mono !py-1.5 !text-xs flex-1" placeholder="Filter nama file...">
+        <button type="button" id="fm-conflict-skip-all" class="btn btn-secondary btn-sm shrink-0">Skip Semua</button>
+      </div>
+      <div id="fm-conflict-list" class="bg-[#0F1419] border border-[#2A3440] rounded-lg p-2 space-y-1.5 overflow-y-auto" style="max-height:300px;"></div>
+      <div id="fm-conflict-summary" class="text-xs text-[#8B99A7] mt-2.5"></div>
+      <div class="yp-modal-actions mt-4">
+        <button id="fm-conflict-cancel" type="button" class="btn btn-ghost btn-sm">Batal</button>
+        <button id="fm-conflict-ok" type="button" class="btn btn-danger btn-sm">Timpa &amp; Lanjutkan</button>
+      </div>
+    </div>`;
+  document.body.appendChild(el);
+}
+
 async function confirmOverwriteConflicts(conflicts, actionLabel = 'mengunggah') {
   const unique = Array.from(new Set(conflicts || []));
-  if (!unique.length) return true;
-  const preview = unique.slice(0, 5).map(p => `• ${p}`).join('\n');
-  const more = unique.length > 5 ? `\ndan ${unique.length - 5} file lainnya` : '';
-  return await uiConfirm({
-    title: 'Konfirmasi Timpa File',
-    message: `File berikut sudah ada di folder tujuan:\n${preview}${more}\n\nApakah Anda yakin ingin menimpa dan menggantikan file tersebut saat ${actionLabel}?`,
-    confirmText: 'Timpa & Gantikan',
-    cancelText: 'Batal',
-    danger: true
+  if (!unique.length) return { overwrite: new Set(), skip: new Set() };
+
+  ensureConflictModal();
+  const backdrop = document.getElementById('fm-conflict-backdrop');
+  const descEl = document.getElementById('fm-conflict-desc');
+  const filterEl = document.getElementById('fm-conflict-filter');
+  const listEl = document.getElementById('fm-conflict-list');
+  const summaryEl = document.getElementById('fm-conflict-summary');
+  const skipAllBtn = document.getElementById('fm-conflict-skip-all');
+  const cancelBtn = document.getElementById('fm-conflict-cancel');
+  const closeBtn = document.getElementById('fm-conflict-close');
+  const okBtn = document.getElementById('fm-conflict-ok');
+
+  let activeItems = [...unique];
+  const skippedItems = new Set();
+  filterEl.value = '';
+  descEl.textContent = `Semua file berikut (${unique.length} file) sudah ada di folder tujuan. Hapus file dari daftar jika tidak ingin menimpanya (akan di-skip saat ${actionLabel}):`;
+
+  const renderList = () => {
+    const q = filterEl.value.trim().toLowerCase();
+    const visible = q ? activeItems.filter(p => p.toLowerCase().includes(q)) : activeItems;
+
+    if (!activeItems.length) {
+      listEl.innerHTML = '<div class="text-xs text-[#8B99A7] text-center py-4">Semua file konflik telah dihapus dari daftar (semua akan di-skip).</div>';
+    } else if (!visible.length) {
+      listEl.innerHTML = '<div class="text-xs text-[#8B99A7] text-center py-4">Tidak ada file yang cocok dengan filter.</div>';
+    } else {
+      listEl.innerHTML = visible.map((filePath) => `
+        <div class="flex items-center justify-between gap-2 bg-[#161C22] border border-[#26313C] rounded-md px-2.5 py-1.5">
+          <span class="mono text-xs text-[#E7EDF2] break-all">${escapeHtml(filePath)}</span>
+          <button type="button" data-skip-path="${escapeHtml(filePath)}" class="btn btn-ghost btn-sm !py-1 !px-2 !text-[11px] text-[#F28B83] shrink-0" title="Hapus dari daftar timpa (skip)">Hapus / Skip</button>
+        </div>`).join('');
+    }
+
+    summaryEl.textContent = `Akan ditimpa: ${activeItems.length} file • Di-skip (tidak diunggah/ditimpa): ${skippedItems.size} file`;
+    okBtn.textContent = activeItems.length ? `Timpa (${activeItems.length}) & Lanjutkan` : 'Lanjutkan (Skip Semua Konflik)';
+    okBtn.className = activeItems.length ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
+  };
+
+  listEl.onclick = (e) => {
+    const btn = e.target.closest('button[data-skip-path]');
+    if (!btn) return;
+    const targetPath = btn.getAttribute('data-skip-path');
+    activeItems = activeItems.filter(p => p !== targetPath);
+    skippedItems.add(targetPath);
+    renderList();
+  };
+
+  skipAllBtn.onclick = () => {
+    for (const p of activeItems) skippedItems.add(p);
+    activeItems = [];
+    renderList();
+  };
+
+  filterEl.oninput = renderList;
+  renderList();
+
+  return new Promise((resolve) => {
+    const cleanup = (val) => {
+      backdrop.classList.remove('open');
+      document.removeEventListener('keydown', onKey);
+      resolve(val);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') cleanup(null);
+    };
+    cancelBtn.onclick = () => cleanup(null);
+    closeBtn.onclick = () => cleanup(null);
+    backdrop.onclick = (e) => { if (e.target === backdrop) cleanup(null); };
+    okBtn.onclick = () => cleanup({ overwrite: new Set(activeItems), skip: skippedItems });
+    document.addEventListener('keydown', onKey);
+    backdrop.classList.add('open');
   });
 }
 
@@ -554,11 +645,21 @@ async function uploadQueue(itemsOrFiles, autoExtract = false) {
   if (!queue.length) return;
   const destDir = document.getElementById('fm-current-path').value;
 
+  let skippedCount = 0;
   try {
     const conflicts = await checkFileConflicts(destDir, queue.map(item => item.relativePath));
     if (conflicts.length) {
-      const ok = await confirmOverwriteConflicts(conflicts, 'mengunggah');
-      if (!ok) return;
+      const choice = await confirmOverwriteConflicts(conflicts, 'mengunggah');
+      if (!choice) return;
+      if (choice.skip && choice.skip.size) {
+        skippedCount = choice.skip.size;
+        for (let idx = queue.length - 1; idx >= 0; idx--) {
+          if (choice.skip.has(queue[idx].relativePath)) queue.splice(idx, 1);
+        }
+      }
+      if (!queue.length) {
+        return uiToast('Semua file dilewati, tidak ada file yang diunggah.', 'info');
+      }
     }
   } catch (err) {
     return uiToast(err.message || 'Gagal memeriksa file yang ada', 'error');
@@ -588,7 +689,7 @@ async function uploadQueue(itemsOrFiles, autoExtract = false) {
       }
     }
     if (successCount > 0) {
-      uiToast(`${successCount} file berhasil diunggah`, 'success');
+      uiToast(`${successCount} file berhasil diunggah${skippedCount ? ` (${skippedCount} file di-skip)` : ''}`, 'success');
       await loadFiles(destDir);
     }
   } finally {
@@ -599,17 +700,26 @@ async function uploadQueue(itemsOrFiles, autoExtract = false) {
 async function uploadFiles(autoExtract) {
   const input = document.getElementById(autoExtract ? 'fm-upload-zip-input' : 'fm-upload-input');
   if (!input.files.length) return;
-  const files = Array.from(input.files);
+  let files = Array.from(input.files);
   const destDir = document.getElementById('fm-current-path').value;
+  let skippedCount = 0;
 
   if (!autoExtract) {
     try {
       const conflicts = await checkFileConflicts(destDir, files.map(f => f.name));
       if (conflicts.length) {
-        const ok = await confirmOverwriteConflicts(conflicts, 'mengunggah');
-        if (!ok) {
+        const choice = await confirmOverwriteConflicts(conflicts, 'mengunggah');
+        if (!choice) {
           input.value = '';
           return;
+        }
+        if (choice.skip && choice.skip.size) {
+          skippedCount = choice.skip.size;
+          files = files.filter(f => !choice.skip.has(f.name));
+          if (!files.length) {
+            input.value = '';
+            return uiToast('Semua file dilewati, tidak ada file yang diunggah.', 'info');
+          }
         }
       }
     } catch (err) {
@@ -618,11 +728,12 @@ async function uploadFiles(autoExtract) {
     }
   }
 
-  const sendUpload = async (overwriteMode) => {
+  const sendUpload = async (overwriteMode, skipPaths = []) => {
     const formData = new FormData();
     formData.append('destDir', destDir);
     formData.append('autoExtract', String(autoExtract));
     formData.append('overwriteMode', overwriteMode);
+    if (skipPaths.length) formData.append('skipPaths', JSON.stringify(skipPaths));
     for (const f of files) formData.append('files', f);
     const res = await fetch('/api/files/upload', { method: 'POST', body: formData });
     return await res.json();
@@ -633,17 +744,19 @@ async function uploadFiles(autoExtract) {
     let data = await sendUpload(autoExtract ? 'ask' : 'true');
     if (data.needsConfirm && Array.isArray(data.conflicts) && data.conflicts.length) {
       hideLoading();
-      const ok = await confirmOverwriteConflicts(data.conflicts, 'mengekstrak ZIP');
-      if (!ok) {
+      const choice = await confirmOverwriteConflicts(data.conflicts, 'mengekstrak ZIP');
+      if (!choice) {
         input.value = '';
         return;
       }
+      const skipArr = choice.skip ? Array.from(choice.skip) : [];
+      skippedCount = skipArr.length;
       showLoading('Mengunggah & mengekstrak ZIP...');
-      data = await sendUpload('true');
+      data = await sendUpload('true', skipArr);
     }
     input.value = '';
     if (data.error) return uiToast(data.error, 'error');
-    uiToast(autoExtract ? 'Upload & ekstrak ZIP selesai' : 'Upload selesai', 'success');
+    uiToast((autoExtract ? 'Upload & ekstrak ZIP selesai' : 'Upload selesai') + (skippedCount ? ` (${skippedCount} file di-skip)` : ''), 'success');
     await loadFiles(destDir);
   } finally {
     hideLoading();
@@ -661,13 +774,14 @@ async function extractZip(zipPath) {
     let data = await res.json();
     if (data.needsConfirm && Array.isArray(data.conflicts) && data.conflicts.length) {
       hideLoading();
-      const ok = await confirmOverwriteConflicts(data.conflicts, 'mengekstrak ZIP');
-      if (!ok) return;
+      const choice = await confirmOverwriteConflicts(data.conflicts, 'mengekstrak ZIP');
+      if (!choice) return;
+      const skipPaths = choice.skip ? Array.from(choice.skip) : [];
       showLoading('Mengekstrak arsip ZIP...');
       res = await fetch('/api/files/extract', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ zipPath, overwrite: 'true' })
+        body: JSON.stringify({ zipPath, overwrite: 'true', skipPaths })
       });
       data = await res.json();
     }

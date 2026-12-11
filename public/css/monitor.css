@@ -1,0 +1,21 @@
+/* Monitor Page Styles */
+.mon-kpi-bar {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: #0F1419;
+  border: 1px solid #24303A;
+  overflow: hidden;
+}
+
+.mon-kpi-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease, background-color 0.3s ease;
+}
+
+.mon-chart-wrap {
+  position: relative;
+  width: 100%;
+  height: 230px;
+}
