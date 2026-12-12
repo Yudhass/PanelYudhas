@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - YudhaPanel</title>
+  <link rel="icon" type="image/webp" href="/img/logo.webp">
+  <link rel="apple-touch-icon" href="/img/logo.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['DM Sans', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <link rel="stylesheet" href="/css/monitor.css">
+</head>
+<body class="min-h-screen">
+  <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+  <div class="flex min-h-screen">
+    <!-- Sidebar -->
+    <aside class="sidebar w-[280px] bg-[#141A20] border-r border-[#27323D] flex flex-col justify-between shrink-0">
+      <div class="p-4">
+        <div class="flex items-center justify-between gap-3 px-2 py-2 mb-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-lg bg-[#1D2A2A] border border-[#2E4A43] flex items-center justify-center shrink-0 overflow-hidden">
+              <img src="/img/logo.webp" alt="YudhaPanel" class="w-full h-full object-cover">
+            </div>
+            <div class="min-w-0">
+              <h1 class="text-[15px] font-semibold text-[#F1F5F8] leading-tight truncate">YudhaPanel</h1>
+              <p class="text-[11px] text-[#7E8D9C] truncate">Ubuntu Server Control</p>
+            </div>
+          </div>
+          <button onclick="closeSidebar()" class="lg:hidden btn btn-ghost btn-sm !p-1.5" aria-label="Tutup menu">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="group-label">Workspace</div>
+        <nav class="space-y-1">
+          <a href="/dashboard" class="nav-btn active">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>
+            <span>Dashboard</span>
+          </a>
+          <a href="/monitor" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+            <span>Monitor</span>
+          </a>
+          <a href="/files" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l1.8 2H19.5A1.5 1.5 0 0 1 21 9.5v7a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5v-9Z"/></svg>
+            <span>File Manager</span>
+          </a>
+        </nav>
+
+        <div class="group-label">Website</div>
+        <nav class="space-y-1">
+          <a href="/php-projects" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M8 14l2 2-2 2M13 17h3"/></svg>
+            <span>Projek PHP</span>
+          </a>
+          <a href="/node-projects" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="2.5"/><circle cx="16" cy="16" r="2.5"/><path d="M10.5 8h2A3.5 3.5 0 0 1 16 11.5v2M13.5 16h-2A3.5 3.5 0 0 1 8 12.5v-2"/></svg>
+            <span>Projek Node.js</span>
+          </a>
+        </nav>
+
+        <div class="group-label">Layanan</div>
+        <nav class="space-y-1">
+          <a href="/nginx" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3 4.5 7.2v9.6L12 21l7.5-4.2V7.2L12 3Z"/><path d="M12 8v8M8.5 10.2 12 8l3.5 2.2"/></svg>
+            <span>Nginx</span>
+          </a>
+          <a href="/mariadb" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="12" cy="6" rx="6.5" ry="2.5"/><path d="M5.5 6v6c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5V6"/><path d="M5.5 12v6c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-6"/></svg>
+            <span>MariaDB</span>
+          </a>
+          <a href="/phpmyadmin" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6.5h16v9H4z"/><path d="M8 18.5h8M9 9.5h2.5v3H9zM13 9.5h2v3h-2z"/></svg>
+            <span>phpMyAdmin</span>
+          </a>
+          <a href="/cloudflare" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6.5 19h11a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 7.7 9.6 3.5 3.5 0 0 0 6.5 19Z"/></svg>
+            <span>Cloudflare Tunnel</span>
+          </a>
+        </nav>
+
+        <div class="group-label">Backup</div>
+        <nav class="space-y-1">
+          <a href="/backup-sc" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></svg>
+            <span>Backup SC</span>
+          </a>
+          <a href="/backup-db" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="12" cy="5.5" rx="6.5" ry="2.5"/><path d="M5.5 5.5v7c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-7"/><path d="M12 15v6m0 0-3-3m3 3 3-3"/></svg>
+            <span>Backup Database</span>
+          </a>
+        </nav>
+
+        <div class="group-label">Runtime</div>
+        <nav class="space-y-1">
+          <a href="/pm2" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2.5 20 7v10l-8 4.5L4 17V7l8-4.5Z"/><path d="M9.5 15V9l5 6V9"/></svg>
+            <span>Node.js Manager</span>
+          </a>
+          <a href="/php" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="12" cy="12" rx="9" ry="5.5"/><path d="M7.5 14v-4h2a1.5 1.5 0 0 1 0 3h-2M12 10v4m0-2h2v2M16 14v-4h2a1.5 1.5 0 0 1 0 3h-2"/></svg>
+            <span>PHP Manager</span>
+          </a>
+        </nav>
+
+        <div class="group-label">Sistem</div>
+        <nav class="space-y-1">
+          <a href="/terminal" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4.5 6.5 9 11l-4.5 4.5M11 16.5h8.5"/><rect x="3" y="4" width="18" height="16" rx="2.5"/></svg>
+            <span>Terminal &amp; SSH</span>
+          </a>
+          <a href="/cron" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 3h6"/></svg>
+            <span>Cron Jobs</span>
+          </a>
+          <a href="/logs" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2"/></svg>
+            <span>Log Viewer</span>
+          </a>
+          <a href="/settings" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+            <span>Pengaturan Panel</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-4 soft-divider space-y-3">
+        <div class="flex items-center gap-2.5 text-xs text-[#9AA8B6]">
+          <span class="w-2 h-2 rounded-full bg-[#3DD6B3]"></span>
+          <span>Panel aktif di port 8888</span>
+        </div>
+        <button onclick="logout()" class="btn btn-ghost w-full justify-center text-xs">Keluar dari sesi</button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main-wrap flex-1 min-w-0 flex flex-col">
+      <header class="mobile-topbar hidden items-center justify-between px-4 py-3 bg-[#141A20] border-b border-[#27323D] sticky top-0 z-30">
+        <div class="flex items-center gap-3">
+          <button onclick="openSidebar()" class="btn btn-ghost btn-sm !p-2" aria-label="Buka menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <img src="/img/logo.webp" alt="YudhaPanel" class="w-6 h-6 rounded-md object-cover border border-[#2E4A43] shrink-0">
+          <span class="font-semibold text-[15px] text-[#F1F5F8]">YudhaPanel</span>
+        </div>
+        <button onclick="logout()" class="btn btn-ghost btn-sm">Keluar</button>
+      </header>
+
+      <main class="flex-1 content-pad w-full">
+        <section class="tab-panel space-y-5">
+          <!-- Header -->
+          <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+            <div class="section-head mb-0">
+              <h2>Dashboard Server</h2>
+              <p id="dash-server-meta" class="mono text-xs text-[#8B99A7]">Memuat ringkasan server...</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <div class="flex items-center gap-1 bg-[#141A20] border border-[#27323D] rounded-lg p-1">
+                <button type="button" data-dash-days="1" onclick="setDashRange(1)" class="dash-range-btn btn btn-ghost btn-sm !py-1 !px-2.5 !text-xs">Hari Ini</button>
+                <button type="button" data-dash-days="7" onclick="setDashRange(7)" class="dash-range-btn btn btn-ghost btn-sm !py-1 !px-2.5 !text-xs">7 Hari</button>
+                <button type="button" data-dash-days="30" onclick="setDashRange(30)" class="dash-range-btn btn btn-primary btn-sm !py-1 !px-2.5 !text-xs">30 Hari</button>
+              </div>
+              <a href="/monitor" class="btn btn-secondary btn-sm">Monitor Detail</a>
+              <a href="/files" class="btn btn-ghost btn-sm">File Manager</a>
+            </div>
+          </div>
+
+          <!-- Top 4 KPI Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="card p-4 space-y-2">
+              <div class="flex items-center justify-between text-xs text-[#8B99A7]">
+                <span>CPU &amp; Load</span>
+                <span id="dash-cpu-cores" class="mono">- cores</span>
+              </div>
+              <div class="flex items-baseline justify-between gap-2">
+                <span id="dash-cpu-pct" class="text-2xl font-bold text-[#F1F5F8] mono">0%</span>
+                <span id="dash-uptime" class="text-[11px] text-[#9FE8D6] mono">Up: -</span>
+              </div>
+              <div class="mon-kpi-bar"><div id="dash-cpu-bar" class="mon-kpi-fill bg-[#3DD6B3]" style="width:0%"></div></div>
+            </div>
+
+            <div class="card p-4 space-y-2">
+              <div class="flex items-center justify-between text-xs text-[#8B99A7]">
+                <span>RAM Memory</span>
+                <span id="dash-ram-detail" class="mono">- / -</span>
+              </div>
+              <div class="flex items-baseline justify-between gap-2">
+                <span id="dash-ram-pct" class="text-2xl font-bold text-[#F1F5F8] mono">0%</span>
+                <span id="dash-ram-swap" class="text-[11px] text-[#9AA8B6] mono">Swap: 0%</span>
+              </div>
+              <div class="mon-kpi-bar"><div id="dash-ram-bar" class="mon-kpi-fill bg-[#60A5FA]" style="width:0%"></div></div>
+            </div>
+
+            <div class="card p-4 space-y-2">
+              <div class="flex items-center justify-between text-xs text-[#8B99A7]">
+                <span>Disk Storage (/)</span>
+                <span id="dash-disk-avail" class="mono">Free: -</span>
+              </div>
+              <div class="flex items-baseline justify-between gap-2">
+                <span id="dash-disk-pct" class="text-2xl font-bold text-[#F1F5F8] mono">0%</span>
+                <span id="dash-disk-detail" class="text-[11px] text-[#9AA8B6] mono">- / -</span>
+              </div>
+              <div class="mon-kpi-bar"><div id="dash-disk-bar" class="mon-kpi-fill bg-[#F2B45C]" style="width:0%"></div></div>
+            </div>
+
+            <div class="card p-4 space-y-2">
+              <div class="flex items-center justify-between text-xs text-[#8B99A7]">
+                <span>Total Trafik Projek</span>
+                <span id="dash-traffic-bytes" class="mono">0 B</span>
+              </div>
+              <div class="flex items-baseline justify-between gap-2">
+                <span id="dash-traffic-total" class="text-2xl font-bold text-[#3DD6B3] mono">0</span>
+                <span id="dash-traffic-split" class="text-[11px] text-[#9AA8B6] mono">Luar: 0 | Lokal: 0</span>
+              </div>
+              <div class="text-[11px] text-[#7E8D9C] mono" id="dash-projects-count">PHP: 0 | Node.js: 0</div>
+            </div>
+          </div>
+
+          <!-- Row 1: Traffic Per Project Trend (8) + Access Proportion Doughnut (4) -->
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+            <div class="xl:col-span-8 card p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Tren Trafik Harian per Projek</h3>
+                  <p class="text-xs text-[#7E8D9C]">Jumlah akses harian tiap projek PHP &amp; Node.js beserta totalnya.</p>
+                </div>
+                <span id="dash-range-label" class="badge badge-on">30 Hari Terakhir</span>
+              </div>
+              <div class="mon-chart-wrap" style="height:240px;">
+                <canvas id="dash-chart-traffic"></canvas>
+              </div>
+            </div>
+
+            <div class="xl:col-span-4 card p-4 sm:p-5 space-y-3 flex flex-col">
+              <div>
+                <h3 class="text-base font-semibold text-[#F1F5F8]">Proporsi Akses</h3>
+                <p class="text-xs text-[#7E8D9C]">Perbandingan akses Eksternal (Luar) vs Lokal.</p>
+              </div>
+              <div class="mon-chart-wrap flex-1" style="height:240px;">
+                <canvas id="dash-chart-access"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Row 2: Top Projects Bar (6) + Live CPU & RAM (6) -->
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+            <div class="xl:col-span-6 card p-4 sm:p-5 space-y-3">
+              <div>
+                <h3 class="text-base font-semibold text-[#F1F5F8]">Top Projek Teraktif</h3>
+                <p class="text-xs text-[#7E8D9C]">Peringkat projek dengan total akses tertinggi (Luar + Lokal).</p>
+              </div>
+              <div class="mon-chart-wrap" style="height:220px;">
+                <canvas id="dash-chart-top-projects"></canvas>
+              </div>
+            </div>
+
+            <div class="xl:col-span-6 card p-4 sm:p-5 space-y-3">
+              <div>
+                <h3 class="text-base font-semibold text-[#F1F5F8]">Resource Server Real-Time</h3>
+                <p class="text-xs text-[#7E8D9C]">Pemakaian CPU (%) &amp; RAM (%) live tiap 3 detik.</p>
+              </div>
+              <div class="mon-chart-wrap" style="height:220px;">
+                <canvas id="dash-chart-resource"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Row 3: HTTP Status Codes (4) + Node.js PM2 RAM (4) + Services Health (4) -->
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+            <div class="xl:col-span-4 card p-4 sm:p-5 space-y-3">
+              <div>
+                <h3 class="text-base font-semibold text-[#F1F5F8]">Distribusi Status HTTP</h3>
+                <p class="text-xs text-[#7E8D9C]">Kesehatan respon web (2xx, 3xx, 4xx, 5xx).</p>
+              </div>
+              <div class="mon-chart-wrap" style="height:200px;">
+                <canvas id="dash-chart-status"></canvas>
+              </div>
+            </div>
+
+            <div class="xl:col-span-4 card p-4 sm:p-5 space-y-3">
+              <div>
+                <h3 class="text-base font-semibold text-[#F1F5F8]">Memori Projek Node.js (PM2)</h3>
+                <p class="text-xs text-[#7E8D9C]">Pemakaian RAM tiap aplikasi Node.js (MB).</p>
+              </div>
+              <div class="mon-chart-wrap" style="height:200px;">
+                <canvas id="dash-chart-pm2"></canvas>
+              </div>
+            </div>
+
+            <div class="xl:col-span-4 card p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Status Layanan</h3>
+                  <p class="text-xs text-[#7E8D9C]">Nginx, MariaDB, Cloudflare &amp; PHP-FPM.</p>
+                </div>
+                <a href="/monitor" class="btn btn-ghost btn-sm">Detail</a>
+              </div>
+              <div id="dash-services-list" class="space-y-2"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/dashboard.js"></script>
+</body>
+</html>

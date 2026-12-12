@@ -21,6 +21,7 @@ const settingsRoutes = require('./routes/settings');
 const cronRoutes = require('./routes/cron');
 const logsRoutes = require('./routes/logs');
 const backupRoutes = require('./routes/backup');
+const trafficCollector = require('./lib/trafficCollector');
 
 const crypto = require('crypto');
 const app = express();
@@ -145,15 +146,15 @@ app.use('/api/cron', requireAuth, cronRoutes);
 app.use('/api/logs', requireAuth, logsRoutes);
 app.use('/api/backup', requireAuth, backupRoutes);
 
-const pageRoutes = ['monitor', 'files', 'php-projects', 'node-projects', 'nginx', 'mariadb', 'phpmyadmin', 'cloudflare', 'pm2', 'php', 'terminal', 'backup-sc', 'backup-db', 'cron', 'logs', 'settings'];
+const pageRoutes = ['dashboard', 'monitor', 'files', 'php-projects', 'node-projects', 'nginx', 'mariadb', 'phpmyadmin', 'cloudflare', 'pm2', 'php', 'terminal', 'backup-sc', 'backup-db', 'cron', 'logs', 'settings'];
 pageRoutes.forEach((page) => {
   app.get([`/${page}`, `/${page}/*`], requireAuth, (req, res) => {
     res.sendFile(path.join(__dirname, 'public', `${page}.html`));
   });
 });
 
-app.get('/', requireAuth, (req, res) => res.redirect('/files'));
-app.get('/index.html', requireAuth, (req, res) => res.redirect('/files'));
+app.get('/', requireAuth, (req, res) => res.redirect('/dashboard'));
+app.get('/index.html', requireAuth, (req, res) => res.redirect('/dashboard'));
 
 app.use('/', requireAuth, express.static(path.join(__dirname, 'public')));
 
@@ -265,4 +266,5 @@ const PORT = process.env.PORT || 8888;
 const BIND_HOST = process.env.BIND_HOST || '0.0.0.0';
 server.listen(PORT, BIND_HOST, () => {
   console.log(`YudhaPanel running on http://${BIND_HOST}:${PORT}`);
+  trafficCollector.initTrafficCollector().catch(() => {});
 });

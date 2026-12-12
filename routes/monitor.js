@@ -3,6 +3,7 @@ const os = require('os');
 const fs = require('fs');
 const path = require('path');
 const { exec } = require('child_process');
+const trafficCollector = require('../lib/trafficCollector');
 const router = express.Router();
 
 const availDir = process.env.NGINX_SITES_AVAILABLE || '/etc/nginx/sites-available';
@@ -271,6 +272,37 @@ router.get('/overview', async (req, res) => {
       phpProjects,
       topProcesses
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/traffic', async (req, res) => {
+  try {
+    const { startDate, endDate, project, accessType, projectType } = req.query || {};
+    const data = await trafficCollector.queryTraffic({ startDate, endDate, project, accessType, projectType });
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/traffic/setup-nginx', async (req, res) => {
+  try {
+    const result = await trafficCollector.ensureNginxTrafficConfig();
+    if (!result.ok) {
+      return res.status(500).json({ error: result.error || 'Gagal mengaktifkan pencatat trafik Nginx.' });
+    }
+    res.json({ success: true, alreadyConfigured: Boolean(result.alreadyConfigured) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/traffic/prune', (req, res) => {
+  try {
+    const result = trafficCollector.pruneTrafficData();
+    res.json({ success: true, ...result });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

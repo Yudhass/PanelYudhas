@@ -7,6 +7,7 @@ const bcrypt = require('bcryptjs');
 const mysql = require('mysql2/promise');
 const multer = require('multer');
 const { exec } = require('child_process');
+const trafficCollector = require('../lib/trafficCollector');
 
 const router = express.Router();
 
@@ -37,7 +38,8 @@ const DEFAULT_SETTINGS = {
   terminalDefaultCwd: '/var/www',
   terminalFontSize: 13,
   monitorDefaultIntervalMs: 2000,
-  monitorHistoryPoints: 30
+  monitorHistoryPoints: 30,
+  trafficRetentionDays: 180
 };
 
 function readPanelSettings() {
@@ -161,7 +163,8 @@ function getPublicMeta() {
     terminalDefaultShell: settings.terminalDefaultShell,
     terminalFontSize: settings.terminalFontSize,
     monitorDefaultIntervalMs: settings.monitorDefaultIntervalMs,
-    monitorHistoryPoints: settings.monitorHistoryPoints
+    monitorHistoryPoints: settings.monitorHistoryPoints,
+    trafficRetentionDays: settings.trafficRetentionDays
   };
 }
 
@@ -210,7 +213,8 @@ router.post('/general', (req, res) => {
     terminalDefaultCwd,
     terminalFontSize,
     monitorDefaultIntervalMs,
-    monitorHistoryPoints
+    monitorHistoryPoints,
+    trafficRetentionDays
   } = req.body;
 
   const portNum = Number(port);
@@ -223,6 +227,9 @@ router.post('/general', (req, res) => {
   }
   const fontNum = Number(terminalFontSize || 13);
   const histNum = Number(monitorHistoryPoints || 30);
+  const allowedRetention = trafficCollector.ALLOWED_RETENTION_DAYS;
+  const rawRet = Number(trafficRetentionDays);
+  const retentionNum = allowedRetention.includes(rawRet) ? rawRet : trafficCollector.DEFAULT_RETENTION_DAYS;
 
   const prevEnv = readEnvFile().map;
   const nextBind = (bindHost || '0.0.0.0').trim();
@@ -248,8 +255,11 @@ router.post('/general', (req, res) => {
     terminalDefaultCwd: (terminalDefaultCwd || '/var/www').trim(),
     terminalFontSize: Math.min(22, Math.max(10, fontNum)),
     monitorDefaultIntervalMs: Number(monitorDefaultIntervalMs) >= 0 ? Number(monitorDefaultIntervalMs) : 2000,
-    monitorHistoryPoints: Math.min(120, Math.max(10, histNum))
+    monitorHistoryPoints: Math.min(120, Math.max(10, histNum)),
+    trafficRetentionDays: retentionNum
   });
+
+  trafficCollector.pruneTrafficData(retentionNum);
 
   res.json({ success: true, settings: saved, restartRequired });
 });

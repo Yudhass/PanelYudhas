@@ -62,6 +62,7 @@ async function loadSettings() {
     document.getElementById('set-term-font').value = settings.terminalFontSize || 13;
     document.getElementById('set-mon-points').value = settings.monitorHistoryPoints || 30;
     document.getElementById('set-show-hidden').checked = settings.showHiddenFiles !== false;
+    document.getElementById('set-traffic-retention').value = String(settings.trafficRetentionDays || 180);
 
     const portLabel = document.getElementById('sidebar-port-label');
     if (portLabel) portLabel.textContent = `Panel aktif di port ${env.PORT || '8888'}`;
@@ -131,7 +132,8 @@ async function saveGeneralSettings() {
     monitorDefaultIntervalMs: Number(document.getElementById('set-monitor-interval').value),
     terminalFontSize: Number(document.getElementById('set-term-font').value),
     monitorHistoryPoints: Number(document.getElementById('set-mon-points').value),
-    showHiddenFiles: document.getElementById('set-show-hidden').checked
+    showHiddenFiles: document.getElementById('set-show-hidden').checked,
+    trafficRetentionDays: Number(document.getElementById('set-traffic-retention').value || 180)
   };
   showLoading('Menyimpan pengaturan umum...');
   try {
