@@ -4,6 +4,11 @@ let pm2TreeCache = {};
 let pm2LogSource = null;
 let pm2ActiveLogApp = '';
 let pm2LogLive = false;
+let activeNodeProjectDetail = null;
+let nodeVersionsData = [];
+let npdLogSource = null;
+let npdLogLive = false;
+let activeNpdTab = 'runtime';
 
 async function loadPm2() {
   const res = await fetch('/api/pm2/list');
@@ -32,7 +37,15 @@ async function loadPm2() {
           <div class="text-[11px] text-[#718192] mono mt-1 break-all">${escapeHtml(app.cwd || '')}</div>
         </div>
         <div class="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
-          ${app.cwd ? `<button onclick="runProjectNpmInstall('${escapeJs(app.name)}', '${escapeJs(app.cwd)}')" class="btn btn-secondary btn-sm !px-2.5" title="Jalankan npm install di ${escapeHtml(app.cwd)}">npm install</button><button onclick="runProjectNpmStart('${escapeJs(app.name)}', '${escapeJs(app.cwd)}')" class="btn btn-secondary btn-sm !px-2.5" title="Jalankan npm start di ${escapeHtml(app.cwd)}">npm start</button>` : ''}
+          ${app.cwd ? (() => {
+            const scripts = Object.keys(app.pkgScripts || {});
+            const selId = 'pm2-app-script-' + app.pm_id;
+            const scriptPicker = scripts.length
+              ? `<select id="${selId}" class="input-field !w-auto !py-1 !px-2 !text-xs mono">${scripts.map(s => `<option value="${escapeHtml(s)}">npm run ${escapeHtml(s)}</option>`).join('')}</select><button onclick="runProjectSelectedScript('${escapeJs(app.name)}', '${escapeJs(app.cwd)}', '${selId}')" class="btn btn-primary btn-sm !px-2.5">Run</button>`
+              : `<button onclick="runProjectNpmStart('${escapeJs(app.name)}', '${escapeJs(app.cwd)}')" class="btn btn-secondary btn-sm !px-2.5">npm start</button>`;
+            return `<button onclick="runProjectNpmInstall('${escapeJs(app.name)}', '${escapeJs(app.cwd)}')" class="btn btn-secondary btn-sm !px-2.5" title="Jalankan npm install di ${escapeHtml(app.cwd)}">npm install</button>${scriptPicker}<button onclick="promptProjectCustomCmd('${escapeJs(app.name)}', '${escapeJs(app.cwd)}')" class="btn btn-secondary btn-sm !px-2.5" title="Jalankan custom command">Cmd</button>`;
+          })() : ''}
+          <button type="button" onclick="openNodeProjectDetail('${escapeJs(app.name)}')" class="btn btn-secondary btn-sm !px-2.5">Detail &amp; Pengaturan</button>
           <button onclick="pm2Logs('${escapeJs(app.name)}')" class="btn btn-ghost btn-sm !px-2.5">Logs</button>
           <button onclick="pm2Action('${escapeJs(app.name)}', 'restart')" class="btn btn-warn btn-sm !px-2.5">Restart</button>
           <button onclick="pm2Action('${escapeJs(app.name)}', 'stop')" class="btn btn-secondary btn-sm !px-2.5">Stop</button>
@@ -43,12 +56,16 @@ async function loadPm2() {
 }
 
 async function startPm2App() {
+  const npmScript = (document.getElementById('pm2-pkg-script')?.value || '').trim();
+  const customCommand = (document.getElementById('pm2-custom-cmd')?.value || '').trim();
   const res = await fetch('/api/pm2/start', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       name: document.getElementById('pm2-name').value,
       cwd: document.getElementById('pm2-cwd').value,
       script: document.getElementById('pm2-script').value,
+      npmScript: customCommand ? '' : npmScript,
+      customCommand,
       envVars: document.getElementById('pm2-env').value,
       npmInstall: document.getElementById('pm2-npminstall').checked,
       interpreter: (document.getElementById('pm2-node-interpreter')?.value || '')
@@ -58,6 +75,97 @@ async function startPm2App() {
   if (data.error) return uiToast(data.error, 'error');
   uiToast('Aplikasi berhasil dijalankan di PM2', 'success');
   loadPm2();
+}
+
+function onPm2PkgScriptSelect() {
+  const sel = document.getElementById('pm2-pkg-script');
+  const cmdInput = document.getElementById('pm2-custom-cmd');
+  if (!sel || !cmdInput) return;
+  const val = sel.value.trim();
+  if (!val) {
+    cmdInput.value = '';
+    return;
+  }
+  cmdInput.value = val === 'start' ? 'npm start' : `npm run ${val}`;
+}
+
+async function runFormCustomCommand() {
+  const name = document.getElementById('pm2-name').value.trim();
+  const cwd = document.getElementById('pm2-cwd').value.trim();
+  const npmScript = (document.getElementById('pm2-pkg-script')?.value || '').trim();
+  const customCommand = (document.getElementById('pm2-custom-cmd')?.value || '').trim() || (npmScript ? `npm run ${npmScript}` : 'npm start');
+  if (!name || !cwd) return uiToast('Nama app dan Folder project wajib diisi', 'warn');
+
+  showLoading(`Menjalankan "${customCommand}" via PM2...`);
+  try {
+    const res = await fetch('/api/pm2/start', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name,
+        cwd,
+        customCommand,
+        envVars: document.getElementById('pm2-env').value,
+        npmInstall: document.getElementById('pm2-npminstall').checked,
+        interpreter: (document.getElementById('pm2-node-interpreter')?.value || '')
+      })
+    });
+    const data = await res.json();
+    if (data.error) return uiToast(data.error, 'error');
+    uiToast(`${name} berhasil dijalankan dengan ${customCommand}`, 'success');
+    loadPm2();
+  } finally {
+    hideLoading();
+  }
+}
+
+async function runProjectSelectedScript(name, cwd, selId) {
+  const sel = document.getElementById(selId);
+  const scriptName = sel ? sel.value : 'start';
+  if (!scriptName) return;
+  if (!(await uiConfirm({
+    title: 'Jalankan Script package.json',
+    message: `Jalankan "${name}" dengan "npm run ${scriptName}" di ${cwd}?`,
+    confirmText: 'Jalankan'
+  }))) return;
+
+  showLoading(`Menjalankan npm run ${scriptName} untuk ${name}...`);
+  try {
+    const res = await fetch('/api/pm2/run-script', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, cwd, npmScript: scriptName })
+    });
+    const data = await res.json();
+    if (data.error) return uiToast(data.error, 'error');
+    uiToast(`${name} dijalankan dengan npm run ${scriptName}`, 'success');
+    loadPm2();
+  } finally {
+    hideLoading();
+  }
+}
+
+async function promptProjectCustomCmd(name, cwd) {
+  const cmd = await uiPrompt({
+    title: `Custom Command (${name})`,
+    message: 'Masukkan perintah untuk dijalankan via PM2 (contoh: npm run dev, npm run start, node server.js):',
+    defaultValue: 'npm run dev',
+    placeholder: 'npm run dev'
+  });
+  if (!cmd || !cmd.trim()) return;
+  showLoading(`Menjalankan "${cmd.trim()}" untuk ${name}...`);
+  try {
+    const res = await fetch('/api/pm2/run-script', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, cwd, customCommand: cmd.trim() })
+    });
+    const data = await res.json();
+    if (data.error) return uiToast(data.error, 'error');
+    uiToast(`${name} dijalankan dengan ${cmd.trim()}`, 'success');
+    loadPm2();
+  } finally {
+    hideLoading();
+  }
 }
 
 
@@ -424,6 +532,7 @@ async function detectPm2EntryFiles(targetDir, autoPickFirst = false) {
     const dirs = items.filter(i => i.isDirectory).map(i => i.name);
 
     let pkgMain = '';
+    let pkgScripts = {};
     if (files.includes('package.json')) {
       try {
         const pkgRes = await fetch('/api/files/read?path=' + encodeURIComponent(dir + '/package.json'));
@@ -433,8 +542,17 @@ async function detectPm2EntryFiles(targetDir, autoPickFirst = false) {
           if (pkg.main && typeof pkg.main === 'string') {
             pkgMain = pkg.main.replace(/^\.\//, '');
           }
+          if (pkg.scripts && typeof pkg.scripts === 'object') {
+            pkgScripts = pkg.scripts;
+          }
         }
       } catch {}
+    }
+    const pkgScriptSel = document.getElementById('pm2-pkg-script');
+    if (pkgScriptSel) {
+      const keys = Object.keys(pkgScripts);
+      pkgScriptSel.innerHTML = '<option value="">-- Gunakan Entry File --</option>' +
+        keys.map(k => `<option value="${escapeHtml(k)}">npm run ${escapeHtml(k)} — ${escapeHtml(String(pkgScripts[k]).slice(0, 45))}</option>`).join('');
     }
 
     // Check common subdirectories (dist, src, server) 1 level deep
@@ -540,14 +658,475 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function loadNodeVersionsForSelect() {
   const sel = document.getElementById('pm2-node-interpreter');
-  if (!sel) return;
   try {
     const res = await fetch('/api/node/versions');
     const data = await res.json();
-    const installed = (data.versions || []).filter(v => v.installed && v.binPath);
-    sel.innerHTML = `<option value="">System Default (${escapeHtml(data.activeNode || '-')})</option>` +
-      installed.map(v => `<option value="${escapeHtml(v.binPath)}">Node.js ${escapeHtml(v.fullVersion)} (${escapeHtml(v.source)})</option>`).join('');
+    nodeVersionsData = (data.versions || []).filter(v => v.installed && v.binPath);
+    if (sel) {
+      sel.innerHTML = `<option value="">System Default (${escapeHtml(data.activeNode || '-')})</option>` +
+        nodeVersionsData.map(v => `<option value="${escapeHtml(v.binPath)}">Node.js ${escapeHtml(v.fullVersion)} (${escapeHtml(v.source)})</option>`).join('');
+    }
   } catch {}
 }
 
 document.addEventListener('DOMContentLoaded', loadNodeVersionsForSelect);
+
+function formatPm2Uptime(uptimeMs) {
+  if (!uptimeMs) return '-';
+  const diffSec = Math.max(0, Math.floor((Date.now() - Number(uptimeMs)) / 1000));
+  if (diffSec < 60) return `${diffSec}d`;
+  const m = Math.floor(diffSec / 60);
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}j ${m % 60}m`;
+  const d = Math.floor(h / 24);
+  return `${d}h ${h % 24}j`;
+}
+
+function renderNpdInterpreterSelect(currentInterp) {
+  const sel = document.getElementById('npd-interpreter');
+  if (!sel) return;
+  const options = ['<option value="">System Default</option>'];
+  const knownPaths = new Set();
+  for (const v of nodeVersionsData) {
+    knownPaths.add(v.binPath);
+    const selected = currentInterp === v.binPath ? 'selected' : '';
+    options.push(`<option value="${escapeHtml(v.binPath)}" ${selected}>Node.js ${escapeHtml(v.fullVersion)} (${escapeHtml(v.source)})</option>`);
+  }
+  if (currentInterp && !knownPaths.has(currentInterp) && currentInterp !== 'node' && currentInterp !== 'none') {
+    options.push(`<option value="${escapeHtml(currentInterp)}" selected>${escapeHtml(currentInterp)}</option>`);
+  }
+  sel.innerHTML = options.join('');
+}
+
+function switchNpdTab(tab, updateUrl = true) {
+  const allowed = ['runtime', 'scripts', 'env', 'logs'];
+  const nextTab = allowed.includes(tab) ? tab : 'runtime';
+  activeNpdTab = nextTab;
+
+  document.querySelectorAll('.npd-panel').forEach(el => el.classList.add('hidden'));
+  const panel = document.getElementById(`npd-panel-${nextTab}`);
+  if (panel) panel.classList.remove('hidden');
+
+  document.querySelectorAll('.npd-tab-btn').forEach(btn => {
+    const active = btn.getAttribute('data-npd-tab') === nextTab;
+    btn.className = `npd-tab-btn btn btn-sm ${active ? 'btn-primary' : 'btn-secondary'}`;
+  });
+
+  if (updateUrl && activeNodeProjectDetail) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('project', activeNodeProjectDetail.name);
+    url.searchParams.set('tab', nextTab);
+    window.history.replaceState({ project: activeNodeProjectDetail.name, tab: nextTab }, '', url.toString());
+  }
+
+  if (nextTab === 'logs' && activeNodeProjectDetail) {
+    startNpdLogs(activeNodeProjectDetail.name);
+  } else {
+    stopNpdLogs();
+  }
+}
+
+async function openNodeProjectDetail(name, updateUrl = true, preferredTab = null) {
+  showLoading(`Memuat detail ${name}...`);
+  try {
+    if (!nodeVersionsData.length) {
+      await loadNodeVersionsForSelect();
+    }
+    const res = await fetch(`/api/pm2/detail/${encodeURIComponent(name)}`);
+    const data = await res.json();
+    if (!res.ok || data.error) return uiToast(data.error || 'Gagal memuat detail projek Node.js', 'error');
+
+    activeNodeProjectDetail = data;
+
+    const overviewEl = document.getElementById('node-projects-overview');
+    const detailEl = document.getElementById('node-project-detail');
+    if (overviewEl) overviewEl.classList.add('hidden');
+    if (detailEl) detailEl.classList.remove('hidden');
+
+    document.getElementById('npd-title').textContent = data.name;
+    document.getElementById('npd-subtitle').textContent = `${data.cwd || '-'} • ${data.script || '-'}`;
+
+    const statusBadge = document.getElementById('npd-status-badge');
+    statusBadge.textContent = data.status || 'unknown';
+    statusBadge.className = `badge ${data.status === 'online' ? 'badge-on' : (data.status === 'stopped' ? 'badge-off' : 'badge-warn')}`;
+
+    const nodeBadge = document.getElementById('npd-node-badge');
+    nodeBadge.textContent = data.nodeVersion ? `Node ${data.nodeVersion}` : 'Node.js';
+    nodeBadge.className = 'badge badge-on';
+
+    const portBadge = document.getElementById('npd-port-badge');
+    if (data.port) {
+      portBadge.textContent = `Port ${data.port}`;
+      portBadge.classList.remove('hidden');
+    } else {
+      portBadge.classList.add('hidden');
+    }
+
+    document.getElementById('npd-fm-btn').href = `/files?path=${encodeURIComponent(data.cwd || '/var/www')}`;
+    document.getElementById('npd-term-btn').href = `/terminal?cwd=${encodeURIComponent(data.cwd || '/var/www')}`;
+
+    // Metrics & Process Info
+    const memMb = data.memory ? (data.memory / 1024 / 1024).toFixed(1) + ' MB' : '-';
+    document.getElementById('npd-stat-cpu').textContent = `${data.cpu ?? 0}%`;
+    document.getElementById('npd-stat-ram').textContent = memMb;
+    document.getElementById('npd-stat-uptime').textContent = data.status === 'online' ? formatPm2Uptime(data.uptime) : '-';
+    document.getElementById('npd-stat-restarts').textContent = String(data.restarts ?? 0);
+    document.getElementById('npd-pid-info').textContent = `PID ${data.pid || '-'} / PM2 #${data.pm_id ?? '-'}`;
+
+    document.getElementById('npd-info-cwd').textContent = data.cwd || '-';
+    document.getElementById('npd-info-script').textContent = data.script || '-';
+    document.getElementById('npd-info-args').textContent = data.args || '-';
+    document.getElementById('npd-info-interp').textContent = data.interpreter || 'default';
+
+    const pkg = data.packageJson || {};
+    document.getElementById('npd-info-pkg').textContent = pkg.exists
+      ? `${pkg.name || '-'} v${pkg.version || '0.0.0'} (${pkg.dependenciesCount || 0} deps)`
+      : 'Tidak ada package.json';
+
+    renderNpdInterpreterSelect(data.interpreter || '');
+
+    // Tab Script & Entry File
+    const relScript = (data.cwd && data.script && data.script.startsWith(data.cwd + '/'))
+      ? data.script.slice(data.cwd.length + 1)
+      : (data.script || '');
+    document.getElementById('npd-entry-script').value = relScript;
+    document.getElementById('npd-entry-args').value = data.args || '';
+    document.getElementById('npd-custom-cmd').value = '';
+
+    const scriptsListEl = document.getElementById('npd-pkg-scripts-list');
+    const scripts = pkg.scripts || {};
+    const scriptKeys = Object.keys(scripts);
+    if (!scriptKeys.length) {
+      scriptsListEl.innerHTML = '<div class="text-xs text-[#7E8D9C] py-2">Tidak ada script di package.json.</div>';
+    } else {
+      scriptsListEl.innerHTML = scriptKeys.map(k => `
+        <div class="panel-row !py-2 !px-3 items-center">
+          <div class="min-w-0">
+            <div class="font-medium text-[#E7EDF2] mono">npm run ${escapeHtml(k)}</div>
+            <div class="text-[11px] text-[#7E8D9C] mono truncate">${escapeHtml(String(scripts[k]))}</div>
+          </div>
+          <button type="button" onclick="runDetailPkgScript('${escapeJs(k)}')" class="btn btn-primary btn-sm !py-1 !px-2.5 shrink-0">Jalankan</button>
+        </div>
+      `).join('');
+    }
+    const npmOut = document.getElementById('npd-npm-output');
+    if (npmOut) {
+      npmOut.textContent = '';
+      npmOut.classList.add('hidden');
+    }
+
+    // Tab Environment (.env)
+    const envInfo = data.env || {};
+    document.getElementById('npd-env-path').textContent = (envInfo.path || '.env') + (envInfo.exists ? '' : ' (belum ada - akan dibuat saat disimpan)');
+    document.getElementById('npd-env-content').value = envInfo.content || '';
+
+    const urlTab = new URL(window.location.href).searchParams.get('tab');
+    const tabToOpen = preferredTab || urlTab || activeNpdTab || 'runtime';
+    if (updateUrl) {
+      const url = new URL(window.location.href);
+      url.searchParams.set('project', data.name);
+      url.searchParams.set('tab', tabToOpen);
+      window.history.pushState({ project: data.name, tab: tabToOpen }, '', url.toString());
+    }
+    switchNpdTab(tabToOpen, false);
+  } finally {
+    hideLoading();
+  }
+}
+
+function closeNodeProjectDetail(updateUrl = true) {
+  stopNpdLogs();
+  activeNodeProjectDetail = null;
+  const detailEl = document.getElementById('node-project-detail');
+  const overviewEl = document.getElementById('node-projects-overview');
+  if (detailEl) detailEl.classList.add('hidden');
+  if (overviewEl) overviewEl.classList.remove('hidden');
+  if (updateUrl) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('project');
+    url.searchParams.delete('tab');
+    window.history.pushState({}, '', url.toString());
+  }
+  loadPm2();
+}
+
+async function saveDetailNodeRuntime() {
+  if (!activeNodeProjectDetail) return;
+  const interpreter = (document.getElementById('npd-interpreter')?.value || '').trim();
+  const payload = {
+    name: activeNodeProjectDetail.name,
+    cwd: activeNodeProjectDetail.cwd,
+    script: activeNodeProjectDetail.script,
+    args: activeNodeProjectDetail.args || '',
+    interpreter
+  };
+  showLoading(`Menerapkan versi Node.js untuk ${activeNodeProjectDetail.name}...`);
+  try {
+    const res = await fetch('/api/pm2/update-config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) return uiToast(data.error || 'Gagal memperbarui versi Node.js', 'error');
+    uiToast('Versi Node.js diperbarui & proses direstart', 'success');
+    await openNodeProjectDetail(activeNodeProjectDetail.name, false, 'runtime');
+  } finally {
+    hideLoading();
+  }
+}
+
+async function runDetailEntryFile() {
+  if (!activeNodeProjectDetail) return;
+  const script = (document.getElementById('npd-entry-script')?.value || '').trim();
+  const args = (document.getElementById('npd-entry-args')?.value || '').trim();
+  if (!script) return uiToast('Entry file wajib diisi', 'warn');
+
+  showLoading(`Menjalankan ${activeNodeProjectDetail.name} dengan ${script}...`);
+  try {
+    const res = await fetch('/api/pm2/update-config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: activeNodeProjectDetail.name,
+        cwd: activeNodeProjectDetail.cwd,
+        script,
+        args,
+        interpreter: (document.getElementById('npd-interpreter')?.value || '')
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) return uiToast(data.error || 'Gagal menjalankan entry file', 'error');
+    uiToast(`${activeNodeProjectDetail.name} dijalankan dengan ${script}`, 'success');
+    await openNodeProjectDetail(activeNodeProjectDetail.name, false, 'scripts');
+  } finally {
+    hideLoading();
+  }
+}
+
+async function runDetailPkgScript(scriptName) {
+  if (!activeNodeProjectDetail) return;
+  if (!(await uiConfirm({
+    title: 'Jalankan Script package.json',
+    message: `Jalankan "${activeNodeProjectDetail.name}" dengan "npm run ${scriptName}"?`,
+    confirmText: 'Jalankan'
+  }))) return;
+
+  showLoading(`Menjalankan npm run ${scriptName}...`);
+  try {
+    const res = await fetch('/api/pm2/run-script', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: activeNodeProjectDetail.name,
+        cwd: activeNodeProjectDetail.cwd,
+        npmScript: scriptName,
+        interpreter: (document.getElementById('npd-interpreter')?.value || '')
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) return uiToast(data.error || 'Gagal menjalankan script', 'error');
+    uiToast(`${activeNodeProjectDetail.name} dijalankan dengan npm run ${scriptName}`, 'success');
+    await openNodeProjectDetail(activeNodeProjectDetail.name, false, 'scripts');
+  } finally {
+    hideLoading();
+  }
+}
+
+async function runDetailCustomCommand() {
+  if (!activeNodeProjectDetail) return;
+  const cmd = (document.getElementById('npd-custom-cmd')?.value || '').trim();
+  if (!cmd) return uiToast('Masukkan custom command terlebih dahulu', 'warn');
+
+  showLoading(`Menjalankan "${cmd}"...`);
+  try {
+    const res = await fetch('/api/pm2/run-script', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: activeNodeProjectDetail.name,
+        cwd: activeNodeProjectDetail.cwd,
+        customCommand: cmd,
+        interpreter: (document.getElementById('npd-interpreter')?.value || '')
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) return uiToast(data.error || 'Gagal menjalankan command', 'error');
+    uiToast(`${activeNodeProjectDetail.name} dijalankan dengan ${cmd}`, 'success');
+    await openNodeProjectDetail(activeNodeProjectDetail.name, false, 'scripts');
+  } finally {
+    hideLoading();
+  }
+}
+
+async function runDetailNpmInstall() {
+  if (!activeNodeProjectDetail) return;
+  const outEl = document.getElementById('npd-npm-output');
+  showLoading(`Menjalankan npm install di ${activeNodeProjectDetail.cwd}...`);
+  try {
+    const res = await fetch('/api/pm2/npm-install', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cwd: activeNodeProjectDetail.cwd })
+    });
+    const data = await res.json();
+    if (outEl) {
+      outEl.textContent = data.output || data.error || 'Selesai.';
+      outEl.classList.remove('hidden');
+    }
+    if (!res.ok || data.error) return uiToast(data.error || 'npm install gagal', 'error');
+    uiToast('npm install selesai', 'success');
+  } finally {
+    hideLoading();
+  }
+}
+
+async function saveDetailEnv() {
+  if (!activeNodeProjectDetail) return;
+  const content = document.getElementById('npd-env-content')?.value ?? '';
+  const restart = Boolean(document.getElementById('npd-env-restart')?.checked);
+  showLoading('Menyimpan file .env...');
+  try {
+    const res = await fetch('/api/pm2/env', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: activeNodeProjectDetail.name,
+        cwd: activeNodeProjectDetail.cwd,
+        content,
+        restart
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) return uiToast(data.error || 'Gagal menyimpan .env', 'error');
+    uiToast(data.restarted ? '.env disimpan & PM2 direstart' : '.env berhasil disimpan', 'success');
+    await openNodeProjectDetail(activeNodeProjectDetail.name, false, 'env');
+  } finally {
+    hideLoading();
+  }
+}
+
+async function detailPm2Action(action) {
+  if (!activeNodeProjectDetail) return;
+  const name = activeNodeProjectDetail.name;
+  if (action === 'delete') {
+    if (!(await uiConfirm({
+      title: 'Hapus Proses PM2',
+      message: `Hapus proses "${name}" dari daftar PM2?`,
+      confirmText: 'Hapus',
+      danger: true
+    }))) return;
+  }
+  const res = await fetch('/api/pm2/action', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ target: name, action })
+  });
+  const data = await res.json();
+  if (data.error) return uiToast(data.error, 'error');
+  uiToast(`Proses ${name} berhasil di-${action}`, 'success');
+  if (action === 'delete') {
+    closeNodeProjectDetail();
+  } else {
+    await openNodeProjectDetail(name, false, activeNpdTab);
+  }
+}
+
+function setNpdLogsLiveState(live) {
+  npdLogLive = live;
+  const dot = document.getElementById('npd-logs-dot');
+  const statusEl = document.getElementById('npd-logs-status');
+  const toggleBtn = document.getElementById('npd-logs-toggle-btn');
+  if (dot) dot.className = `w-2 h-2 rounded-full shrink-0 ${live ? 'bg-[#3DD6B3]' : 'bg-[#7E8D9C]'}`;
+  if (statusEl) {
+    statusEl.textContent = live ? 'Live' : 'Dijeda';
+    statusEl.className = `text-[11px] shrink-0 ${live ? 'text-[#7BE3C9]' : 'text-[#8B99A7]'}`;
+  }
+  if (toggleBtn) toggleBtn.textContent = live ? 'Jeda Live' : 'Lanjutkan Live';
+}
+
+function startNpdLogs(name) {
+  stopNpdLogs();
+  const pre = document.getElementById('npd-logs');
+  if (!pre || !name) return;
+  pre.textContent = 'Menghubungkan stream log...\n';
+  setNpdLogsLiveState(true);
+
+  if (typeof EventSource !== 'undefined') {
+    const es = new EventSource(`/api/pm2/logs/${encodeURIComponent(name)}/stream`);
+    npdLogSource = es;
+    let firstChunk = true;
+
+    es.onmessage = (event) => {
+      try {
+        const payload = JSON.parse(event.data);
+        if (payload.error) {
+          pre.textContent += `[error] ${payload.error}\n`;
+          return;
+        }
+        if (payload.text) {
+          if (firstChunk) {
+            pre.textContent = '';
+            firstChunk = false;
+          }
+          pre.textContent += payload.text;
+          if (pre.textContent.length > 150000) {
+            pre.textContent = pre.textContent.slice(-120000);
+          }
+          const autoScroll = document.getElementById('npd-logs-autoscroll');
+          if (!autoScroll || autoScroll.checked) {
+            pre.scrollTop = pre.scrollHeight;
+          }
+        }
+      } catch {}
+    };
+
+    es.onerror = () => {
+      const statusEl = document.getElementById('npd-logs-status');
+      if (statusEl && npdLogLive) statusEl.textContent = 'Menyambung ulang...';
+    };
+  }
+}
+
+function stopNpdLogs() {
+  if (npdLogSource) {
+    try { npdLogSource.close(); } catch {}
+    npdLogSource = null;
+  }
+  setNpdLogsLiveState(false);
+}
+
+function toggleNpdLogsLive() {
+  if (!activeNodeProjectDetail) return;
+  if (npdLogLive) {
+    stopNpdLogs();
+  } else {
+    startNpdLogs(activeNodeProjectDetail.name);
+  }
+}
+
+function clearNpdLogs() {
+  const pre = document.getElementById('npd-logs');
+  if (pre) pre.textContent = '';
+}
+
+window.addEventListener('popstate', () => {
+  const params = new URLSearchParams(window.location.search);
+  const project = params.get('project');
+  const tab = params.get('tab');
+  if (project) {
+    openNodeProjectDetail(project, false, tab);
+  } else {
+    closeNodeProjectDetail(false);
+  }
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  const params = new URLSearchParams(window.location.search);
+  const project = params.get('project');
+  const tab = params.get('tab');
+  if (project) {
+    openNodeProjectDetail(project, false, tab);
+  }
+});

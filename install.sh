@@ -1,17 +1,104 @@
 #!/usr/bin/env bash
 set -e
 
-apt-get update -y
-apt-get install -y curl git build-essential python3 nginx mariadb-server php-fpm php-mysql php-mbstring php-zip php-gd php-json php-curl unzip
+export DEBIAN_FRONTEND=noninteractive
 
-if ! command -v node &> /dev/null; then
-  curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
-  apt-get install -y nodejs
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PANEL_DIR="/opt/yudha-panel"
+if [ ! -f "$PANEL_DIR/server.js" ] && [ -f "$SCRIPT_DIR/server.js" ]; then
+  PANEL_DIR="$SCRIPT_DIR"
+fi
+
+echo "=== [1/6] Update sistem & install paket dasar ==="
+apt-get update -y
+apt-get install -y curl git build-essential python3 ca-certificates gnupg lsb-release unzip nginx mariadb-server
+
+echo "=== [2/6] Hapus folder & vhost default Nginx ==="
+rm -f /etc/nginx/sites-enabled/default /etc/nginx/sites-available/default
+rm -rf /var/www/html
+mkdir -p /var/www /run/php
+chown www-data:www-data /run/php 2>/dev/null || true
+
+echo "=== [3/6] Setup repository & install multi-versi PHP (8.0 - 8.5) ==="
+OS_ID="$(. /etc/os-release && echo "${ID:-debian}" | tr '[:upper:]' '[:lower:]')"
+OS_CODENAME="$(. /etc/os-release && echo "${VERSION_CODENAME:-$(lsb_release -sc 2>/dev/null || echo '')}" | tr '[:upper:]' '[:lower:]')"
+
+if [ "$OS_ID" = "ubuntu" ]; then
+  apt-get install -y software-properties-common
+  if ! grep -rq "ondrej/php" /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null; then
+    add-apt-repository -y ppa:ondrej/php
+  fi
+else
+  if ! grep -rq "packages.sury.org/php" /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null; then
+    curl -sSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb
+    dpkg -i /tmp/debsuryorg-archive-keyring.deb
+    rm -f /tmp/debsuryorg-archive-keyring.deb
+    echo "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ ${OS_CODENAME} main" > /etc/apt/sources.list.d/php.list
+  fi
+fi
+
+apt-get update -y
+
+PHP_VERSIONS=(8.0 8.1 8.2 8.3 8.4 8.5)
+PHP_EXTS=(cli fpm mysql mbstring xml curl zip gd intl bcmath)
+
+for ver in "${PHP_VERSIONS[@]}"; do
+  if apt-cache show "php${ver}-fpm" >/dev/null 2>&1; then
+    echo "--> Menginstall PHP ${ver}..."
+    PKGS=("php${ver}" "php${ver}-fpm" "php${ver}-cli")
+    for ext in "${PHP_EXTS[@]}"; do
+      if apt-cache show "php${ver}-${ext}" >/dev/null 2>&1; then
+        PKGS+=("php${ver}-${ext}")
+      fi
+    done
+    apt-get install -y "${PKGS[@]}" || echo "[warn] Sebagian paket PHP ${ver} gagal diinstall, lanjut..."
+    systemctl enable "php${ver}-fpm" 2>/dev/null || true
+    systemctl restart "php${ver}-fpm" 2>/dev/null || true
+  else
+    echo "[skip] php${ver}-fpm tidak tersedia di repo untuk ${OS_ID} ${OS_CODENAME}"
+  fi
+done
+
+for pref in 8.3 8.4 8.2 8.5 8.1 8.0; do
+  if [ -x "/usr/bin/php${pref}" ]; then
+    update-alternatives --set php "/usr/bin/php${pref}" 2>/dev/null || true
+    break
+  fi
+done
+
+echo "=== [4/6] Install NVM & multi-versi Node.js (16, 18, 20, 22, 23, 24) ==="
+export NVM_DIR="${NVM_DIR:-/root/.nvm}"
+if [ ! -s "$NVM_DIR/nvm.sh" ]; then
+  curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
+fi
+# shellcheck source=/dev/null
+. "$NVM_DIR/nvm.sh"
+
+NODE_MAJORS=(16 18 20 22 23 24)
+for major in "${NODE_MAJORS[@]}"; do
+  echo "--> Menginstall Node.js v${major}..."
+  nvm install "$major" || echo "[warn] Gagal install Node.js v${major}, lanjut..."
+done
+
+if nvm ls 22 >/dev/null 2>&1; then
+  nvm alias default 22
+  nvm use 22
+fi
+
+DEFAULT_NODE_BIN="$(dirname "$(nvm which default 2>/dev/null || which node)")"
+if [ -d "$DEFAULT_NODE_BIN" ]; then
+  ln -sf "${DEFAULT_NODE_BIN}/node" /usr/local/bin/node
+  ln -sf "${DEFAULT_NODE_BIN}/npm" /usr/local/bin/npm
+  ln -sf "${DEFAULT_NODE_BIN}/npx" /usr/local/bin/npx
 fi
 
 npm install -g pm2
+if [ -x "${DEFAULT_NODE_BIN}/pm2" ]; then
+  ln -sf "${DEFAULT_NODE_BIN}/pm2" /usr/local/bin/pm2
+fi
 
-systemctl enable --now nginx
+echo "=== [5/6] Aktifkan Nginx, MariaDB & setup phpMyAdmin ==="
+nginx -t && systemctl enable --now nginx && systemctl reload nginx
 systemctl enable --now mariadb
 
 mkdir -p /var/www/phpmyadmin
@@ -22,10 +109,13 @@ if [ ! -f /var/www/phpmyadmin/index.php ]; then
   chown -R www-data:www-data /var/www/phpmyadmin
 fi
 
-cd /opt/yudha-panel
+echo "=== [6/6] Install dependensi & jalankan YudhaPanel ==="
+cd "$PANEL_DIR"
 npm install
 
 pm2 delete yudha-panel 2>/dev/null || true
 pm2 start server.js --name yudha-panel
 pm2 save
 pm2 startup systemd -u root --hp /root | bash || true
+
+echo "=== Selesai! YudhaPanel aktif dengan multi-versi PHP & Node.js tanpa folder default ==="

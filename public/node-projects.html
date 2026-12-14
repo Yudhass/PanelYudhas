@@ -176,7 +176,7 @@
       </header>
 
       <main class="flex-1 content-pad w-full">
-        <section id="tab-pm2" class="tab-panel space-y-5">
+        <section id="node-projects-overview" class="tab-panel space-y-5">
           <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div class="section-head mb-0">
               <h2>Projek Node.js</h2>
@@ -220,16 +220,27 @@
               </div>
             </div>
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+              <div class="lg:col-span-4">
+                <label class="block text-xs text-[#8B99A7] mb-1.5">Script package.json (otomatis)</label>
+                <select id="pm2-pkg-script" onchange="onPm2PkgScriptSelect()" class="input-field mono !text-xs !py-2">
+                  <option value="">-- Gunakan Entry File --</option>
+                </select>
+              </div>
+              <div class="lg:col-span-5">
+                <label class="block text-xs text-[#8B99A7] mb-1.5">Custom Command (opsional)</label>
+                <input id="pm2-custom-cmd" placeholder="npm run dev / npm run start" class="input-field mono !text-xs !py-2">
+                <p class="text-[11px] text-[#718192] mt-1">Isi jika ingin menjalankan via script/command (mengabaikan Entry file).</p>
+              </div>
               <div class="lg:col-span-3">
                 <label class="block text-xs text-[#8B99A7] mb-1.5">Versi Node.js</label>
                 <select id="pm2-node-interpreter" class="input-field mono !text-xs !py-2">
                   <option value="">System Default</option>
                 </select>
               </div>
-              <div class="lg:col-span-9">
-                <label class="block text-xs text-[#8B99A7] mb-1.5">Isi file .env (opsional)</label>
-              <textarea id="pm2-env" rows="4" placeholder="PORT=3001&#10;NODE_ENV=production" class="input-field mono !text-[12px]"></textarea>
-              </div>
+            </div>
+            <div>
+              <label class="block text-xs text-[#8B99A7] mb-1.5">Isi file .env (opsional)</label>
+              <textarea id="pm2-env" rows="3" placeholder="PORT=3001&#10;NODE_ENV=production" class="input-field mono !text-[12px]"></textarea>
             </div>
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <label class="flex items-center gap-2 text-sm text-[#C9D5E1]">
@@ -238,7 +249,7 @@
               </label>
               <div class="flex flex-wrap items-center gap-2">
                 <button type="button" onclick="runFormNpmInstall()" class="btn btn-secondary">npm install</button>
-                <button type="button" onclick="startPm2NpmStart()" class="btn btn-secondary">Jalankan npm start</button>
+                <button type="button" onclick="runFormCustomCommand()" class="btn btn-secondary">Jalankan Command</button>
                 <button type="button" onclick="startPm2App()" class="btn btn-primary">Start & simpan</button>
               </div>
             </div>
@@ -271,6 +282,200 @@
                 </div>
               </div>
               <pre id="pm2-logs" class="bg-[#0F1419] border border-[#2A3440] rounded-lg p-3 text-xs mono max-h-80 overflow-auto text-[#C9D5E1] whitespace-pre-wrap break-words"></pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- Node.js Project Detail View -->
+        <section id="node-project-detail" class="hidden space-y-5">
+          <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div class="space-y-1.5 min-w-0">
+              <button type="button" onclick="closeNodeProjectDetail()" class="btn btn-ghost btn-sm !px-2.5">
+                <span>&larr; Kembali ke Daftar Projek</span>
+              </button>
+              <div class="flex items-center gap-2.5 flex-wrap pt-1">
+                <h2 id="npd-title" class="text-2xl font-bold text-[#F1F5F8] mono">app</h2>
+                <span id="npd-status-badge" class="badge badge-on">online</span>
+                <span id="npd-node-badge" class="badge badge-on">Node.js</span>
+                <span id="npd-port-badge" class="hidden badge badge-warn mono">Port -</span>
+              </div>
+              <p id="npd-subtitle" class="text-xs text-[#8B99A7] mono break-all"></p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap shrink-0">
+              <a id="npd-fm-btn" href="/files" class="btn btn-secondary btn-sm">File Manager</a>
+              <a id="npd-term-btn" href="/terminal" class="btn btn-secondary btn-sm">Terminal</a>
+              <button type="button" onclick="detailPm2Action('restart')" class="btn btn-warn btn-sm">Restart</button>
+              <button type="button" onclick="detailPm2Action('stop')" class="btn btn-secondary btn-sm">Stop</button>
+              <button type="button" onclick="detailPm2Action('delete')" class="btn btn-danger btn-sm">Hapus</button>
+            </div>
+          </div>
+
+          <!-- Detail Tabs -->
+          <div class="flex items-center gap-2 flex-wrap border-b border-[#27323D] pb-3">
+            <button type="button" data-npd-tab="runtime" onclick="switchNpdTab('runtime')" class="npd-tab-btn btn btn-primary btn-sm">Proses &amp; Runtime</button>
+            <button type="button" data-npd-tab="scripts" onclick="switchNpdTab('scripts')" class="npd-tab-btn btn btn-secondary btn-sm">Script &amp; Entry File</button>
+            <button type="button" data-npd-tab="env" onclick="switchNpdTab('env')" class="npd-tab-btn btn btn-secondary btn-sm">Environment (.env)</button>
+            <button type="button" data-npd-tab="logs" onclick="switchNpdTab('logs')" class="npd-tab-btn btn btn-secondary btn-sm">Log &amp; Tools</button>
+          </div>
+
+          <!-- Tab 1: Proses & Runtime -->
+          <div id="npd-panel-runtime" class="npd-panel space-y-4">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div class="card p-3.5">
+                <div class="text-[11px] text-[#7E8D9C]">CPU</div>
+                <div id="npd-stat-cpu" class="text-lg font-semibold text-[#F1F5F8] mono mt-1">0%</div>
+              </div>
+              <div class="card p-3.5">
+                <div class="text-[11px] text-[#7E8D9C]">RAM</div>
+                <div id="npd-stat-ram" class="text-lg font-semibold text-[#F1F5F8] mono mt-1">-</div>
+              </div>
+              <div class="card p-3.5">
+                <div class="text-[11px] text-[#7E8D9C]">Uptime</div>
+                <div id="npd-stat-uptime" class="text-lg font-semibold text-[#F1F5F8] mono mt-1">-</div>
+              </div>
+              <div class="card p-3.5">
+                <div class="text-[11px] text-[#7E8D9C]">Restarts</div>
+                <div id="npd-stat-restarts" class="text-lg font-semibold text-[#F1F5F8] mono mt-1">0</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div class="lg:col-span-5 card p-4 sm:p-5 space-y-4">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Versi Node.js &amp; Interpreter</h3>
+                  <p class="text-xs text-[#7E8D9C] mt-1">Pilih versi Node.js yang digunakan proses PM2 ini lalu restart proses.</p>
+                </div>
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Interpreter Node.js</label>
+                  <div class="flex gap-2">
+                    <select id="npd-interpreter" class="input-field mono !text-xs flex-1 min-w-0"></select>
+                    <button type="button" onclick="saveDetailNodeRuntime()" class="btn btn-primary shrink-0">Terapkan</button>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between gap-2 py-2 border-y border-[#24303A] text-xs">
+                  <span class="text-[#8B99A7]">PID / PM2 ID</span>
+                  <span id="npd-pid-info" class="text-[#C9D5E1] mono">-</span>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" onclick="detailPm2Action('restart')" class="btn btn-secondary btn-sm">Restart (--update-env)</button>
+                  <button type="button" onclick="detailPm2Action('reload')" class="btn btn-secondary btn-sm">Reload</button>
+                  <a href="/pm2" class="btn btn-ghost btn-sm">Node.js Manager &rarr;</a>
+                </div>
+              </div>
+
+              <div class="lg:col-span-7 card p-4 sm:p-5 space-y-3">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Informasi Proses &amp; Package</h3>
+                  <p class="text-xs text-[#7E8D9C] mt-1">Detail eksekusi PM2 dan metadata dari package.json.</p>
+                </div>
+                <div class="space-y-2.5 text-xs">
+                  <div class="flex flex-col sm:flex-row sm:justify-between gap-1 py-1.5 border-b border-[#222C36]">
+                    <span class="text-[#8B99A7]">Working Directory</span>
+                    <span id="npd-info-cwd" class="text-[#E7EDF2] mono break-all">-</span>
+                  </div>
+                  <div class="flex flex-col sm:flex-row sm:justify-between gap-1 py-1.5 border-b border-[#222C36]">
+                    <span class="text-[#8B99A7]">Entry / Exec Path</span>
+                    <span id="npd-info-script" class="text-[#E7EDF2] mono break-all">-</span>
+                  </div>
+                  <div class="flex flex-col sm:flex-row sm:justify-between gap-1 py-1.5 border-b border-[#222C36]">
+                    <span class="text-[#8B99A7]">Argumen</span>
+                    <span id="npd-info-args" class="text-[#E7EDF2] mono break-all">-</span>
+                  </div>
+                  <div class="flex flex-col sm:flex-row sm:justify-between gap-1 py-1.5 border-b border-[#222C36]">
+                    <span class="text-[#8B99A7]">Interpreter Aktif</span>
+                    <span id="npd-info-interp" class="text-[#E7EDF2] mono break-all">-</span>
+                  </div>
+                  <div class="flex flex-col sm:flex-row sm:justify-between gap-1 py-1.5">
+                    <span class="text-[#8B99A7]">package.json</span>
+                    <span id="npd-info-pkg" class="text-[#E7EDF2] mono">-</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Script & Entry File -->
+          <div id="npd-panel-scripts" class="npd-panel hidden space-y-4">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div class="lg:col-span-6 card p-4 sm:p-5 space-y-4">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Ubah Entry File / Custom Command</h3>
+                  <p class="text-xs text-[#7E8D9C] mt-1">Ganti cara PM2 menjalankan projek ini.</p>
+                </div>
+                <div class="space-y-3">
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Entry File</label>
+                    <input id="npd-entry-script" placeholder="index.js / server.js" class="input-field mono !text-xs">
+                  </div>
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Argumen (opsional)</label>
+                    <input id="npd-entry-args" placeholder="--port 3000" class="input-field mono !text-xs">
+                  </div>
+                  <button type="button" onclick="runDetailEntryFile()" class="btn btn-primary btn-sm">Terapkan Entry File</button>
+                </div>
+
+                <div class="pt-3 border-t border-[#24303A] space-y-3">
+                  <div>
+                    <label class="block text-xs text-[#8B99A7] mb-1.5">Custom Command</label>
+                    <div class="flex gap-2">
+                      <input id="npd-custom-cmd" placeholder="npm run dev / npm run start" class="input-field mono !text-xs flex-1 min-w-0">
+                      <button type="button" onclick="runDetailCustomCommand()" class="btn btn-secondary btn-sm shrink-0">Jalankan</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="lg:col-span-6 card p-4 sm:p-5 space-y-4">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 class="text-base font-semibold text-[#F1F5F8]">Script package.json</h3>
+                    <p class="text-xs text-[#7E8D9C] mt-1">Jalankan script langsung melalui PM2.</p>
+                  </div>
+                  <button type="button" onclick="runDetailNpmInstall()" class="btn btn-secondary btn-sm shrink-0">npm install</button>
+                </div>
+                <div id="npd-pkg-scripts-list" class="space-y-2 text-xs"></div>
+                <pre id="npd-npm-output" class="hidden bg-[#0F1419] border border-[#2A3440] rounded-lg p-3 text-xs mono max-h-48 overflow-auto text-[#C9D5E1] whitespace-pre-wrap break-words"></pre>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 3: Environment (.env) -->
+          <div id="npd-panel-env" class="npd-panel hidden">
+            <div class="card p-4 sm:p-5 space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Editor File .env</h3>
+                  <p id="npd-env-path" class="text-xs text-[#7E8D9C] mono mt-1"></p>
+                </div>
+                <button type="button" onclick="saveDetailEnv()" class="btn btn-primary btn-sm self-start sm:self-auto">Simpan .env</button>
+              </div>
+              <textarea id="npd-env-content" rows="12" placeholder="PORT=3001&#10;NODE_ENV=production" class="input-field mono !text-xs"></textarea>
+              <label class="flex items-center gap-2 text-xs text-[#C9D5E1] cursor-pointer select-none">
+                <input type="checkbox" id="npd-env-restart" checked class="accent-[#3DD6B3]">
+                <span>Restart PM2 dengan <span class="mono text-[#9FE8D6]">--update-env</span> setelah menyimpan</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Tab 4: Log & Tools -->
+          <div id="npd-panel-logs" class="npd-panel hidden">
+            <div class="card p-4 sm:p-5 space-y-3">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span id="npd-logs-dot" class="w-2 h-2 rounded-full bg-[#3DD6B3] shrink-0"></span>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Live Log PM2</h3>
+                  <span id="npd-logs-status" class="text-[11px] text-[#7BE3C9] shrink-0">Live</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                  <label class="inline-flex items-center gap-1.5 text-xs text-[#9AA8B6] cursor-pointer select-none">
+                    <input type="checkbox" id="npd-logs-autoscroll" checked class="accent-[#3DD6B3]">
+                    <span>Auto-scroll</span>
+                  </label>
+                  <button type="button" id="npd-logs-toggle-btn" onclick="toggleNpdLogsLive()" class="btn btn-secondary btn-sm !py-1 !px-2.5 !text-xs">Jeda Live</button>
+                  <button type="button" onclick="clearNpdLogs()" class="btn btn-ghost btn-sm !py-1 !px-2.5 !text-xs">Bersihkan</button>
+                </div>
+              </div>
+              <pre id="npd-logs" class="bg-[#0F1419] border border-[#2A3440] rounded-lg p-3 text-xs mono max-h-96 overflow-auto text-[#C9D5E1] whitespace-pre-wrap break-words"></pre>
             </div>
           </div>
         </section>

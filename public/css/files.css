@@ -352,10 +352,11 @@
 
 @media (max-width: 767px) {
   .file-layout { grid-template-columns: 1fr !important; }
-  .file-list-pane { max-height: 38vh !important; }
-  .file-editor-pane { min-height: 48vh !important; height: 48vh !important; }
+  .file-folder-pane,
+  .file-editor-pane { min-height: 50vh !important; height: 50vh !important; overflow: hidden !important; }
   #fm-terminal-container { height: 220px; }
 }
-@media (min-width: 768px) and (max-width: 1023px) {
-  .file-editor-pane { min-height: 55vh !important; height: 55vh !important; }
+@media (min-width: 768px) and (max-width: 1279px) {
+  .file-folder-pane,
+  .file-editor-pane { min-height: 55vh !important; height: 55vh !important; overflow: hidden !important; }
 }
