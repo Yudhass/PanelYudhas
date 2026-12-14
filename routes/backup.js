@@ -4,6 +4,7 @@ const path = require('path');
 const AdmZip = require('adm-zip');
 const mysql = require('mysql2/promise');
 const { spawn } = require('child_process');
+const backupScheduler = require('../lib/backupScheduler');
 const router = express.Router();
 
 const BACKUP_ROOT = process.env.YUDHA_BACKUP_DIR || '/var/backups/yudhapanel';
@@ -288,6 +289,51 @@ router.delete('/db/:file', (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+});
+
+/* ==================== SCHEDULED BACKUP & RETENTION ==================== */
+
+router.get('/schedule', (req, res) => {
+  res.json({ schedule: backupScheduler.readSchedule() });
+});
+
+router.post('/schedule', (req, res) => {
+  const {
+    enabled,
+    intervalHours,
+    retentionCount,
+    includeSc,
+    scPaths,
+    includeDb,
+    dbNames,
+    rcloneRemote,
+    notifyTelegram
+  } = req.body || {};
+
+  const saved = backupScheduler.writeSchedule({
+    enabled: Boolean(enabled),
+    intervalHours: Math.max(1, Math.min(720, Number(intervalHours) || 24)),
+    retentionCount: Math.max(1, Math.min(100, Number(retentionCount) || 7)),
+    includeSc: includeSc !== false,
+    scPaths: Array.isArray(scPaths) ? scPaths.map((p) => String(p).trim()).filter(Boolean) : ['/var/www'],
+    includeDb: includeDb !== false,
+    dbNames: Array.isArray(dbNames) ? dbNames.map((d) => String(d).trim()).filter(Boolean) : [],
+    rcloneRemote: String(rcloneRemote || '').trim(),
+    notifyTelegram: notifyTelegram !== false
+  });
+  res.json({ success: true, schedule: saved });
+});
+
+router.post('/schedule/run-now', async (req, res) => {
+  const result = await backupScheduler.runScheduledBackupNow();
+  if (!result.ok) return res.status(500).json({ error: result.error || result.message || 'Backup otomatis gagal' });
+  res.json({ success: true, ...result, schedule: backupScheduler.readSchedule() });
+});
+
+router.post('/rclone-test', async (req, res) => {
+  const result = await backupScheduler.testRclone();
+  if (!result.ok) return res.status(500).json({ error: result.error || 'rclone tidak tersedia atau belum dikonfigurasi' });
+  res.json({ success: true, remotes: result.remotes });
 });
 
 module.exports = router;

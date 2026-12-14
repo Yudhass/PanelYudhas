@@ -3,7 +3,11 @@ const { exec, spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const dotenv = require('dotenv');
+const crypto = require('crypto');
+const { logAudit } = require('../lib/auditLog');
+const { sendAlertNotification } = require('../lib/telegram');
 const router = express.Router();
+const WEBHOOK_FILE = path.join(__dirname, '..', 'config', 'git-webhooks.json');
 
 const PANEL_ENV_KEYS = ['PORT', 'ADMIN_USER', 'ADMIN_PASS', 'SESSION_SECRET', 'DEFAULT_FILE_ROOT'];
 const SAFE_PM2_NAME_RE = /^[a-zA-Z0-9._-]+$/;
@@ -239,6 +243,15 @@ router.post('/start', async (req, res) => {
     safeInterpreter = ` --interpreter ${shellQuote(interpreter)}`;
   }
 
+  let memFlag = '';
+  const cleanMem = String(maxMemoryRestart || '').trim().toUpperCase();
+  if (cleanMem) {
+    if (!/^\d+[KMG]?$/.test(cleanMem)) {
+      return res.status(400).json({ error: 'Format batas memori tidak valid (contoh: 300M, 512M, 1G)' });
+    }
+    memFlag = ` --max-memory-restart ${cleanMem}`;
+  }
+
   let fullCmd;
   if (hasCustomRun) {
     const built = buildPm2CommandStart({
@@ -410,6 +423,7 @@ router.get('/detail/:name', async (req, res) => {
       args: Array.isArray(match.pm2_env?.args) ? match.pm2_env.args.join(' ') : (match.pm2_env?.args || ''),
       interpreter: match.pm2_env?.exec_interpreter || '',
       nodeVersion: match.pm2_env?.node_version || '',
+      maxMemoryRestart: match.pm2_env?.max_memory_restart || 0,
       port,
       packageJson: pkgInfo,
       env: envInfo
@@ -445,7 +459,7 @@ router.post('/env', async (req, res) => {
 });
 
 router.post('/update-config', async (req, res) => {
-  const { name, cwd, script, args, npmScript, customCommand, interpreter } = req.body || {};
+  const { name, cwd, script, args, npmScript, customCommand, interpreter, maxMemoryRestart } = req.body || {};
   if (!name || !isValidPm2Name(String(name))) {
     return res.status(400).json({ error: 'Nama app tidak valid' });
   }
@@ -478,7 +492,7 @@ router.post('/update-config', async (req, res) => {
       ? args.trim().split(/\s+/).map((tok) => shellQuote(tok)).join(' ')
       : '';
     const argFlag = argTokens ? ` -- ${argTokens}` : '';
-    startCmd = `pm2 start ${shellQuote(script)} --name ${shellQuote(name)}${safeInterpreter} --update-env${argFlag} && pm2 save`;
+    startCmd = `pm2 start ${shellQuote(script)} --name ${shellQuote(name)}${safeInterpreter}${memFlag} --update-env${argFlag} && pm2 save`;
   }
 
   await runCmd(`pm2 delete ${shellQuote(name)}`, { cwd });
@@ -486,5 +500,130 @@ router.post('/update-config', async (req, res) => {
   if (!result.ok) return res.status(500).json({ error: result.stderr || result.stdout || 'Gagal memperbarui konfigurasi PM2' });
   res.json({ success: true, output: result.stdout });
 });
+
+function readWebhookMap() {
+  try {
+    if (fs.existsSync(WEBHOOK_FILE)) {
+      return JSON.parse(fs.readFileSync(WEBHOOK_FILE, 'utf8'));
+    }
+  } catch {}
+  return {};
+}
+
+function writeWebhookMap(map) {
+  fs.mkdirSync(path.dirname(WEBHOOK_FILE), { recursive: true });
+  fs.writeFileSync(WEBHOOK_FILE, JSON.stringify(map, null, 2));
+}
+
+router.get('/git-info/:name', async (req, res) => {
+  const name = String(req.params.name || '').trim();
+  if (!isValidPm2Name(name)) return res.status(400).json({ error: 'Nama app tidak valid' });
+  const cwd = await findPm2AppCwd(name);
+  const hooks = readWebhookMap();
+  const hook = hooks[name] || { enabled: false, secret: '' };
+
+  if (!cwd || !fs.existsSync(path.join(cwd, '.git'))) {
+    return res.json({ isGitRepo: false, cwd: cwd || '', webhook: hook });
+  }
+
+  const branchRes = await runCmd(`cd ${shellQuote(cwd)} && git rev-parse --abbrev-ref HEAD`, { cwd });
+  const commitRes = await runCmd(`cd ${shellQuote(cwd)} && git log -1 --pretty=format:"%h - %s"`, { cwd });
+  const remoteRes = await runCmd(`cd ${shellQuote(cwd)} && git remote get-url origin`, { cwd });
+
+  res.json({
+    isGitRepo: true,
+    cwd,
+    branch: branchRes.ok ? branchRes.stdout.trim() : '',
+    lastCommit: commitRes.ok ? commitRes.stdout.trim() : '',
+    remote: remoteRes.ok ? remoteRes.stdout.trim() : '',
+    webhook: hook
+  });
+});
+
+router.post('/git-pull', async (req, res) => {
+  const { name, cwd, runNpmInstall = true } = req.body || {};
+  if (!name || !isValidPm2Name(String(name))) return res.status(400).json({ error: 'Nama app tidak valid' });
+  const resolvedCwd = cwd || (await findPm2AppCwd(name));
+  if (!resolvedCwd || !fs.existsSync(resolvedCwd)) {
+    return res.status(400).json({ error: 'Direktori project tidak ditemukan' });
+  }
+  if (!fs.existsSync(path.join(resolvedCwd, '.git'))) {
+    return res.status(400).json({ error: 'Folder project bukan repository Git (.git tidak ditemukan)' });
+  }
+
+  const installPart = runNpmInstall ? ' && npm install --production' : '';
+  const cmd = `cd ${shellQuote(resolvedCwd)} && git pull${installPart} && pm2 restart ${shellQuote(name)} --update-env && pm2 save`;
+  const result = await runCmd(cmd, { cwd: resolvedCwd });
+  const output = cleanLogText([result.stdout, result.stderr].filter(Boolean).join('\n')).trim();
+  if (!result.ok) {
+    return res.status(500).json({ error: cleanLogText(result.stderr || result.stdout) || 'Git pull & restart gagal', output });
+  }
+  logAudit({ req, action: 'pm2:git-pull', target: name, detail: resolvedCwd });
+  res.json({ success: true, output });
+});
+
+router.post('/git-webhook/config', async (req, res) => {
+  const { name, cwd, enabled = true, regenerate = false } = req.body || {};
+  if (!name || !isValidPm2Name(String(name))) return res.status(400).json({ error: 'Nama app tidak valid' });
+  const resolvedCwd = cwd || (await findPm2AppCwd(name)) || '';
+  const hooks = readWebhookMap();
+  const prev = hooks[name] || {};
+  const secret = (!prev.secret || regenerate) ? crypto.randomBytes(20).toString('hex') : prev.secret;
+  hooks[name] = { enabled: Boolean(enabled), secret, cwd: resolvedCwd };
+  writeWebhookMap(hooks);
+  res.json({ success: true, webhook: hooks[name] });
+});
+
+async function handleGitWebhook(req, res) {
+  const name = String(req.params.name || '').trim();
+  if (!isValidPm2Name(name)) return res.status(400).json({ error: 'Invalid app name' });
+  const hooks = readWebhookMap();
+  const cfg = hooks[name];
+  if (!cfg || !cfg.enabled || !cfg.secret) {
+    return res.status(404).json({ error: 'Webhook belum diaktifkan untuk app ini' });
+  }
+
+  // Verify either GitHub X-Hub-Signature-256 or query/header secret
+  const sigHeader = String(req.headers['x-hub-signature-256'] || '');
+  const tokenSecret = String(req.query.secret || req.headers['x-webhook-secret'] || '');
+  let authorized = false;
+
+  if (sigHeader && req.rawBody) {
+    const expected = 'sha256=' + crypto.createHmac('sha256', cfg.secret).update(req.rawBody).digest('hex');
+    const a = Buffer.from(sigHeader);
+    const b = Buffer.from(expected);
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+      authorized = true;
+    }
+  } else if (tokenSecret) {
+    const a = Buffer.from(tokenSecret);
+    const b = Buffer.from(cfg.secret);
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+      authorized = true;
+    }
+  }
+
+  if (!authorized) {
+    return res.status(403).json({ error: 'Signature / secret webhook tidak valid' });
+  }
+
+  const cwd = cfg.cwd || (await findPm2AppCwd(name));
+  if (!cwd || !fs.existsSync(path.join(cwd, '.git'))) {
+    return res.status(400).json({ error: 'Direktori Git tidak ditemukan' });
+  }
+
+  const cmd = `cd ${shellQuote(cwd)} && git pull && npm install --production && pm2 restart ${shellQuote(name)} --update-env && pm2 save`;
+  const result = await runCmd(cmd, { cwd });
+  const output = cleanLogText([result.stdout, result.stderr].filter(Boolean).join('\n')).trim();
+  logAudit({ user: 'github-webhook', action: 'pm2:webhook-deploy', target: name, detail: result.ok ? 'success' : 'failed' });
+  if (result.ok) {
+    sendAlertNotification(`Deploy Git Sukses: ${name}`, `Webhook GitHub berhasil pull & restart <code>${name}</code>.`, 'info').catch(() => {});
+    return res.json({ success: true, output });
+  }
+  sendAlertNotification(`Deploy Git Gagal: ${name}`, output.slice(0, 300), 'critical').catch(() => {});
+  return res.status(500).json({ error: output || 'Deploy gagal' });
+}
+
+router.handleGitWebhook = handleGitWebhook;
 
 module.exports = router;

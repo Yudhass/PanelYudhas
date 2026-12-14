@@ -267,6 +267,7 @@ async function openProjectDetail(name, updateUrl = true) {
     // Tab .env
     document.getElementById('pd-env-path').textContent = data.env?.path + (data.env?.exists ? '' : ' (belum ada - akan dibuat saat disimpan)');
     document.getElementById('pd-env-content').value = data.env?.content || '';
+    loadPhpProjectNote(data.name);
   } finally {
     hideLoading();
   }
@@ -736,3 +737,26 @@ window.addEventListener('popstate', () => {
 });
 
 document.addEventListener('DOMContentLoaded', loadPhpProjectPage);
+
+async function loadPhpProjectNote(name) {
+  const el = document.getElementById('pd-project-note');
+  if (!el || !name) return;
+  el.value = '';
+  try {
+    const res = await fetch('/api/settings/project-notes?key=' + encodeURIComponent('php:' + name));
+    const data = await res.json();
+    el.value = data.note || '';
+  } catch {}
+}
+
+async function savePhpProjectNote() {
+  if (!activeProjectDetail) return;
+  const note = document.getElementById('pd-project-note')?.value || '';
+  const res = await fetch('/api/settings/project-notes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key: 'php:' + activeProjectDetail.name, note })
+  });
+  if (res.ok) uiToast('Catatan projek disimpan', 'success');
+  else uiToast('Gagal menyimpan catatan', 'error');
+}

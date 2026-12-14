@@ -283,8 +283,16 @@ async function loadCronJobs() {
           </div>
           ${job.comment ? `<div class="text-xs text-[#E7EDF2] font-medium">${escapeHtml(job.comment)}</div>` : ''}
           <div class="mono text-[11.5px] text-[#8B99A7] break-all">${escapeHtml(job.command)}</div>
+          ${job.lastResult ? `<div class="mt-1.5 rounded-lg border border-[#24303A] bg-[#0F1419] p-2 text-[11px] mono">
+            <div class="flex items-center justify-between gap-2 text-[#7E8D9C] mb-1">
+              <span class="${job.lastResult.ok ? 'text-[#3DD6B3]' : 'text-[#F07167]'}">${job.lastResult.ok ? 'Sukses' : 'Gagal'} (exit ${job.lastResult.exitCode}, ${job.lastResult.durationMs}ms)</span>
+              <span>${escapeHtml(new Date(job.lastResult.ranAt).toLocaleString('id-ID'))}</span>
+            </div>
+            <pre class="text-[#C9D5E1] whitespace-pre-wrap break-words max-h-28 overflow-auto">${escapeHtml(job.lastResult.output || '')}</pre>
+          </div>` : ''}
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
+          <button onclick="runCronJobNow('${safeId}')" class="btn btn-primary btn-sm !py-1 !px-2.5 !text-xs">Jalankan sekarang</button>
           <button onclick="toggleCronJob('${safeId}')" class="btn btn-secondary btn-sm !py-1 !px-2.5 !text-xs">${job.enabled ? 'Nonaktifkan' : 'Aktifkan'}</button>
           <button onclick="editCronJob('${safeId}')" class="btn btn-ghost btn-sm !py-1 !px-2.5 !text-xs">Edit</button>
           <button onclick="deleteCronJob('${safeId}')" class="btn btn-danger btn-sm !py-1 !px-2.5 !text-xs">Hapus</button>
@@ -356,3 +364,22 @@ document.addEventListener('DOMContentLoaded', () => {
   loadDatabaseSuggestions();
   loadCronJobs();
 });
+
+async function runCronJobNow(id) {
+  showLoading('Menjalankan cron job sekarang...');
+  try {
+    const res = await fetch('/api/cron/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 404 || res.status === 400 || res.status === 500) {
+      return uiToast(data.error || 'Gagal menjalankan cron job', 'error');
+    }
+    uiToast(data.success ? 'Cron job selesai dijalankan' : 'Cron job selesai dengan error', data.success ? 'success' : 'warn');
+    await loadCronJobs();
+  } finally {
+    hideLoading();
+  }
+}

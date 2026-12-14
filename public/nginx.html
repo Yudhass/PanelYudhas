@@ -183,8 +183,10 @@
               <p>Kelola virtual host dan kontrol layanan Nginx.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <button onclick="openWebsiteWizard()" class="btn btn-primary btn-sm">+ Wizard Buat Website</button>
+              <button onclick="checkSslStatus()" class="btn btn-secondary btn-sm">Status SSL</button>
               <button onclick="nginxAction('test')" class="btn btn-secondary btn-sm">Test config</button>
-              <button onclick="nginxAction('reload')" class="btn btn-primary btn-sm">Reload</button>
+              <button onclick="nginxAction('reload')" class="btn btn-secondary btn-sm">Reload</button>
               <button onclick="nginxAction('restart')" class="btn btn-warn btn-sm">Restart</button>
             </div>
           </div>
@@ -207,7 +209,10 @@
                 <div>
                   <label class="block text-xs text-[#8B99A7] mb-1.5">Tipe</label>
                   <select id="nx-type" onchange="toggleNxType()" class="input-field">
-                    <option value="proxy">Node.js reverse proxy</option>
+                    <option value="proxy">Node.js reverse proxy (gzip + security)</option>
+                    <option value="laravel">Template Laravel (gzip + cache + security)</option>
+                    <option value="wordpress">Template WordPress (gzip + cache + security)</option>
+                    <option value="spa">Template SPA Statis (React/Vue/Vite)</option>
                     <option value="php">PHP / static root</option>
                   </select>
                 </div>
@@ -248,6 +253,70 @@
         </section>
 
       </main>
+    </div>
+  </div>
+
+  
+  <!-- Website Wizard Modal -->
+  <div id="nx-wizard-modal" class="yp-backdrop" onclick="if(event.target===this) closeWebsiteWizard()">
+    <div class="yp-modal !max-w-xl" role="dialog" aria-modal="true">
+      <div class="flex items-start justify-between gap-3 mb-3">
+        <div>
+          <h3 class="text-base font-semibold text-[#F1F5F8]">Wizard Buat Website</h3>
+          <p class="text-xs text-[#8B99A7] mt-0.5">Buat folder, vhost Nginx, database opsional, dan SSL HTTPS sekaligus.</p>
+        </div>
+        <button type="button" onclick="closeWebsiteWizard()" class="btn btn-ghost btn-sm !p-1.5">&times;</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[#8B99A7] mb-1">Domain</label>
+            <input id="wiz-domain" oninput="onWizardDomainInput()" placeholder="tokoku.com" class="input-field mono !text-xs">
+          </div>
+          <div>
+            <label class="block text-[#8B99A7] mb-1">Tipe Website</label>
+            <select id="wiz-type" onchange="onWizardTypeChange()" class="input-field !text-xs">
+              <option value="laravel">Laravel</option>
+              <option value="wordpress">WordPress</option>
+              <option value="spa">SPA Statis (React/Vue)</option>
+              <option value="php">PHP Standar</option>
+              <option value="proxy">Node.js Reverse Proxy</option>
+            </select>
+          </div>
+        </div>
+        <div id="wiz-root-wrap">
+          <label class="block text-[#8B99A7] mb-1">Folder Root</label>
+          <input id="wiz-root" placeholder="/var/www/tokoku.com/public" class="input-field mono !text-xs">
+        </div>
+        <div id="wiz-target-wrap" class="hidden">
+          <label class="block text-[#8B99A7] mb-1">Target Proxy (Node.js)</label>
+          <input id="wiz-target" value="http://127.0.0.1:3000" class="input-field mono !text-xs">
+        </div>
+        <div class="pt-2 border-t border-[#26313C] space-y-2">
+          <label class="flex items-center gap-2 text-[#E7EDF2] cursor-pointer select-none">
+            <input type="checkbox" id="wiz-create-db" onchange="document.getElementById('wiz-db-fields').classList.toggle('hidden', !this.checked)" class="accent-[#3DD6B3]">
+            <span>Buat Database &amp; User MariaDB sekaligus</span>
+          </label>
+          <div id="wiz-db-fields" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+            <input id="wiz-db-name" placeholder="nama_db" class="input-field mono !text-xs">
+            <input id="wiz-db-user" placeholder="user_db" class="input-field mono !text-xs">
+            <input id="wiz-db-pass" type="password" placeholder="Password DB" class="input-field mono !text-xs">
+          </div>
+        </div>
+        <div class="pt-2 border-t border-[#26313C] space-y-2">
+          <label class="flex items-center gap-2 text-[#E7EDF2] cursor-pointer select-none">
+            <input type="checkbox" id="wiz-enable-ssl" onchange="document.getElementById('wiz-ssl-fields').classList.toggle('hidden', !this.checked)" class="accent-[#3DD6B3]">
+            <span>Aktifkan HTTPS (Let's Encrypt / Certbot)</span>
+          </label>
+          <div id="wiz-ssl-fields" class="hidden pt-1">
+            <input id="wiz-ssl-email" placeholder="Email SSL (opsional, untuk pengingat expiry)" class="input-field mono !text-xs">
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 mt-4 pt-3 border-t border-[#26313C]">
+        <button type="button" onclick="closeWebsiteWizard()" class="btn btn-ghost btn-sm">Batal</button>
+        <button type="button" onclick="submitWebsiteWizard()" class="btn btn-primary btn-sm">Buat Website Sekarang</button>
+      </div>
     </div>
   </div>
 

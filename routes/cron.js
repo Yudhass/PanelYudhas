@@ -1,6 +1,9 @@
 const express = require('express');
 const { exec, spawn } = require('child_process');
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const CRON_RESULTS_FILE = path.join(__dirname, '..', 'config', 'cron-results.json');
 const router = express.Router();
 
 const CRON_SCHEDULES = new Set(['@reboot', '@yearly', '@annually', '@monthly', '@weekly', '@daily', '@midnight', '@hourly']);
@@ -116,10 +119,31 @@ function formatJobLine({ id, schedule, command, comment, enabled }) {
   return `# [YP-DISABLED] ${schedule} ${command} ${meta}`;
 }
 
+
+function readCronResults() {
+  try {
+    if (fs.existsSync(CRON_RESULTS_FILE)) {
+      const data = JSON.parse(fs.readFileSync(CRON_RESULTS_FILE, 'utf8'));
+      return data && typeof data === 'object' ? data : {};
+    }
+  } catch {}
+  return {};
+}
+
+function saveCronResult(id, result) {
+  try {
+    const map = readCronResults();
+    map[id] = result;
+    fs.mkdirSync(path.dirname(CRON_RESULTS_FILE), { recursive: true });
+    fs.writeFileSync(CRON_RESULTS_FILE, JSON.stringify(map, null, 2));
+  } catch {}
+}
+
 router.get('/list', async (req, res) => {
   try {
     const raw = await readRawCrontab();
-    const jobs = parseCrontabLines(raw);
+    const results = readCronResults();
+    const jobs = parseCrontabLines(raw).map((j) => ({ ...j, lastResult: results[j.id] || null }));
     res.json({ jobs, raw });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -209,6 +233,35 @@ router.delete('/:id', async (req, res) => {
     lines.splice(job.lineIndex, 1);
     await writeRawCrontab(lines.join('\n'));
     res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+
+router.post('/run', async (req, res) => {
+  const { id } = req.body || {};
+  if (!id) return res.status(400).json({ error: 'ID cron job wajib diisi' });
+  try {
+    const raw = await readRawCrontab();
+    const jobs = parseCrontabLines(raw);
+    const job = jobs.find((j) => j.id === id);
+    if (!job) return res.status(404).json({ error: 'Cron job tidak ditemukan' });
+
+    const start = Date.now();
+    exec(job.command, { timeout: 60000, maxBuffer: 1024 * 1024 * 2, shell: '/bin/bash' }, (err, stdout, stderr) => {
+      const durationMs = Date.now() - start;
+      const combined = [stdout, stderr].filter(Boolean).join('\n').trim().slice(0, 4000);
+      const entry = {
+        ok: !err,
+        exitCode: err ? (err.code || 1) : 0,
+        output: combined || (err ? err.message : '(Selesai tanpa output)'),
+        durationMs,
+        ranAt: new Date().toISOString()
+      };
+      saveCronResult(job.id, entry);
+      res.json({ success: !err, result: entry });
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

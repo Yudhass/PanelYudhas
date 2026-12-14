@@ -352,6 +352,20 @@
                     <button type="button" onclick="saveDetailNodeRuntime()" class="btn btn-primary shrink-0">Terapkan</button>
                   </div>
                 </div>
+                <div>
+                  <label class="block text-xs text-[#8B99A7] mb-1.5">Batas Memori Auto-Restart (<code>max_memory_restart</code>)</label>
+                  <div class="flex gap-2">
+                    <select id="npd-max-mem" class="input-field mono !text-xs flex-1 min-w-0">
+                      <option value="">Tidak dibatasi</option>
+                      <option value="150M">150M</option>
+                      <option value="300M">300M</option>
+                      <option value="512M">512M</option>
+                      <option value="1G">1G</option>
+                      <option value="2G">2G</option>
+                    </select>
+                    <button type="button" onclick="saveDetailNodeRuntime()" class="btn btn-secondary shrink-0">Simpan</button>
+                  </div>
+                </div>
                 <div class="flex items-center justify-between gap-2 py-2 border-y border-[#24303A] text-xs">
                   <span class="text-[#8B99A7]">PID / PM2 ID</span>
                   <span id="npd-pid-info" class="text-[#C9D5E1] mono">-</span>
@@ -391,6 +405,17 @@
                   </div>
                 </div>
               </div>
+            </div>
+
+            <div class="card p-4 sm:p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Catatan Projek</h3>
+                  <p class="text-xs text-[#7E8D9C] mt-0.5">Simpan catatan singkat untuk projek ini (misal: port, database, versi Node, atau instruksi deploy).</p>
+                </div>
+                <button type="button" onclick="saveNodeProjectNote()" class="btn btn-primary btn-sm">Simpan Catatan</button>
+              </div>
+              <textarea id="npd-project-note" rows="2" class="input-field text-xs" placeholder="Contoh: Pakai Node 20, port 3001, DB: db_toko..."></textarea>
             </div>
           </div>
 
@@ -436,6 +461,42 @@
                 <div id="npd-pkg-scripts-list" class="space-y-2 text-xs"></div>
                 <pre id="npd-npm-output" class="hidden bg-[#0F1419] border border-[#2A3440] rounded-lg p-3 text-xs mono max-h-48 overflow-auto text-[#C9D5E1] whitespace-pre-wrap break-words"></pre>
               </div>
+            </div>
+
+            <div class="card p-4 sm:p-5 space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Deploy dari Git</h3>
+                  <p id="npd-git-meta" class="text-xs text-[#7E8D9C] mt-1">Memeriksa repository Git...</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <label class="inline-flex items-center gap-1.5 text-xs text-[#C9D5E1] cursor-pointer select-none">
+                    <input type="checkbox" id="npd-git-npminstall" checked class="accent-[#3DD6B3]">
+                    <span>npm install</span>
+                  </label>
+                  <button type="button" id="npd-git-pull-btn" onclick="runDetailGitPull()" class="btn btn-primary btn-sm">Pull &amp; Restart</button>
+                </div>
+              </div>
+              <div class="pt-3 border-t border-[#24303A] space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-xs font-medium text-[#C9D5E1]">GitHub Webhook (Auto-Deploy)</span>
+                  <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="toggleDetailGitWebhook(true)" class="btn btn-secondary btn-sm !py-1 !px-2.5 !text-xs">Aktifkan / Generate Secret</button>
+                    <button type="button" onclick="toggleDetailGitWebhook(false)" class="btn btn-ghost btn-sm !py-1 !px-2.5 !text-xs">Nonaktifkan</button>
+                  </div>
+                </div>
+                <div id="npd-git-webhook-box" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <label class="block text-[11px] text-[#7E8D9C] mb-1">Payload URL (POST)</label>
+                    <input id="npd-git-webhook-url" readonly class="input-field mono !text-[11px] !py-1.5" onclick="this.select()">
+                  </div>
+                  <div>
+                    <label class="block text-[11px] text-[#7E8D9C] mb-1">Webhook Secret</label>
+                    <input id="npd-git-webhook-secret" readonly class="input-field mono !text-[11px] !py-1.5" onclick="this.select()">
+                  </div>
+                </div>
+              </div>
+              <pre id="npd-git-output" class="hidden bg-[#0F1419] border border-[#2A3440] rounded-lg p-3 text-xs mono max-h-48 overflow-auto text-[#C9D5E1] whitespace-pre-wrap break-words"></pre>
             </div>
           </div>
 

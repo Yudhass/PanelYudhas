@@ -785,6 +785,23 @@ async function openNodeProjectDetail(name, updateUrl = true, preferredTab = null
       : 'Tidak ada package.json';
 
     renderNpdInterpreterSelect(data.interpreter || '');
+    const maxMemSel = document.getElementById('npd-max-mem');
+    if (maxMemSel) {
+      const bytes = Number(data.maxMemoryRestart || 0);
+      let label = '';
+      if (bytes > 0) {
+        const mb = Math.round(bytes / (1024 * 1024));
+        label = mb >= 1024 && mb % 1024 === 0 ? `${mb / 1024}G` : `${mb}M`;
+      }
+      if (label && !Array.from(maxMemSel.options).some(o => o.value === label)) {
+        const opt = document.createElement('option');
+        opt.value = label;
+        opt.textContent = label;
+        maxMemSel.appendChild(opt);
+      }
+      maxMemSel.value = label;
+    }
+    loadNodeProjectNote(data.name);
 
     // Tab Script & Entry File
     const relScript = (data.cwd && data.script && data.script.startsWith(data.cwd + '/'))
@@ -829,6 +846,7 @@ async function openNodeProjectDetail(name, updateUrl = true, preferredTab = null
       url.searchParams.set('tab', tabToOpen);
       window.history.pushState({ project: data.name, tab: tabToOpen }, '', url.toString());
     }
+    loadDetailGitInfo(data.name);
     switchNpdTab(tabToOpen, false);
   } finally {
     hideLoading();
@@ -859,7 +877,8 @@ async function saveDetailNodeRuntime() {
     cwd: activeNodeProjectDetail.cwd,
     script: activeNodeProjectDetail.script,
     args: activeNodeProjectDetail.args || '',
-    interpreter
+    interpreter,
+    maxMemoryRestart: (document.getElementById('npd-max-mem')?.value || '').trim()
   };
   showLoading(`Menerapkan versi Node.js untuk ${activeNodeProjectDetail.name}...`);
   try {
@@ -1130,3 +1149,103 @@ document.addEventListener('DOMContentLoaded', () => {
     openNodeProjectDetail(project, false, tab);
   }
 });
+
+async function loadDetailGitInfo(name) {
+  const metaEl = document.getElementById('npd-git-meta');
+  const pullBtn = document.getElementById('npd-git-pull-btn');
+  const whBox = document.getElementById('npd-git-webhook-box');
+  const outEl = document.getElementById('npd-git-output');
+  if (outEl) { outEl.textContent = ''; outEl.classList.add('hidden'); }
+  try {
+    const res = await fetch(`/api/pm2/git-info/${encodeURIComponent(name)}`);
+    const data = await res.json();
+    if (!data.isGitRepo) {
+      if (metaEl) metaEl.textContent = 'Folder project ini belum terhubung ke repository Git (.git tidak ditemukan).';
+      if (pullBtn) pullBtn.disabled = true;
+    } else {
+      if (metaEl) metaEl.textContent = `Branch: ${data.branch || '-'} • Commit: ${data.lastCommit || '-'}`;
+      if (pullBtn) pullBtn.disabled = false;
+    }
+    const hook = data.webhook || {};
+    if (whBox) {
+      if (hook.enabled && hook.secret) {
+        whBox.classList.remove('hidden');
+        document.getElementById('npd-git-webhook-url').value = `${window.location.origin}/api/webhooks/git/${encodeURIComponent(name)}`;
+        document.getElementById('npd-git-webhook-secret').value = hook.secret;
+      } else {
+        whBox.classList.add('hidden');
+      }
+    }
+  } catch {
+    if (metaEl) metaEl.textContent = 'Gagal memeriksa status Git.';
+  }
+}
+
+async function runDetailGitPull() {
+  if (!activeNodeProjectDetail) return;
+  const runNpmInstall = Boolean(document.getElementById('npd-git-npminstall')?.checked);
+  const outEl = document.getElementById('npd-git-output');
+  showLoading(`Menarik update Git & restart ${activeNodeProjectDetail.name}...`);
+  try {
+    const res = await fetch('/api/pm2/git-pull', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: activeNodeProjectDetail.name,
+        cwd: activeNodeProjectDetail.cwd,
+        runNpmInstall
+      })
+    });
+    const data = await res.json();
+    if (outEl) {
+      outEl.textContent = data.output || data.error || 'Selesai.';
+      outEl.classList.remove('hidden');
+    }
+    if (!res.ok || data.error) return uiToast(data.error || 'Pull & Restart gagal', 'error');
+    uiToast(`${activeNodeProjectDetail.name} berhasil di-pull & restart`, 'success');
+    await loadDetailGitInfo(activeNodeProjectDetail.name);
+  } finally {
+    hideLoading();
+  }
+}
+
+async function toggleDetailGitWebhook(enabled) {
+  if (!activeNodeProjectDetail) return;
+  const res = await fetch('/api/pm2/git-webhook/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: activeNodeProjectDetail.name,
+      cwd: activeNodeProjectDetail.cwd,
+      enabled,
+      regenerate: enabled
+    })
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) return uiToast(data.error || 'Gagal mengatur webhook', 'error');
+  uiToast(enabled ? 'Webhook GitHub diaktifkan' : 'Webhook GitHub dinonaktifkan', 'success');
+  await loadDetailGitInfo(activeNodeProjectDetail.name);
+}
+
+async function loadNodeProjectNote(name) {
+  const el = document.getElementById('npd-project-note');
+  if (!el || !name) return;
+  el.value = '';
+  try {
+    const res = await fetch('/api/settings/project-notes?key=' + encodeURIComponent('node:' + name));
+    const data = await res.json();
+    el.value = data.note || '';
+  } catch {}
+}
+
+async function saveNodeProjectNote() {
+  if (!activeNodeProjectDetail) return;
+  const note = document.getElementById('npd-project-note')?.value || '';
+  const res = await fetch('/api/settings/project-notes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key: 'node:' + activeNodeProjectDetail.name, note })
+  });
+  if (res.ok) uiToast('Catatan projek disimpan', 'success');
+  else uiToast('Gagal menyimpan catatan', 'error');
+}

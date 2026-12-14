@@ -278,6 +278,29 @@
           <button type="submit" id="submitBtn" class="submit-btn">Masuk</button>
         </form>
 
+        <div id="forgotWrap" style="display:none; margin-top: 12px; text-align: right;">
+          <button type="button" id="openForgotBtn" style="background:none;border:0;color:#3DD6B3;font-size:12px;cursor:pointer;padding:0;">Lupa password? Reset via Telegram</button>
+        </div>
+
+        <div id="forgotPanel" style="display:none; margin-top: 16px; padding-top: 16px; border-top: 1px solid #26313C;">
+          <div style="font-size:14px; font-weight:600; color:#F2F6F9; margin-bottom:6px;">Reset Password via Telegram</div>
+          <p style="font-size:12px; color:#8B99A7; margin:0 0 12px; line-height:1.5;">Kirim kode OTP 6 digit ke Telegram admin yang sudah terhubung di Pengaturan Panel.</p>
+          <div id="forgotMsg" class="error-box" style="margin-bottom:10px;"></div>
+          <button type="button" id="sendOtpBtn" class="submit-btn" style="background:#1D2A2A; color:#9FE8D6; border:1px solid #2E4A43; margin-bottom:12px;">Kirim Kode OTP ke Telegram</button>
+          <div id="otpVerifyFields" style="display:none;">
+            <div class="field" style="margin-bottom:10px;">
+              <label class="label" for="otpCode">Kode OTP (6 digit)</label>
+              <input type="text" id="otpCode" class="input" placeholder="123456" maxlength="6">
+            </div>
+            <div class="field" style="margin-bottom:12px;">
+              <label class="label" for="newAdminPass">Password Baru (min. 6 karakter)</label>
+              <input type="password" id="newAdminPass" class="input" placeholder="Masukkan password baru">
+            </div>
+            <button type="button" id="confirmResetBtn" class="submit-btn">Simpan Password Baru</button>
+          </div>
+          <button type="button" id="closeForgotBtn" style="background:none;border:0;color:#7E8D9C;font-size:12px;cursor:pointer;margin-top:10px;padding:0;">&larr; Kembali ke login</button>
+        </div>
+
         <p class="foot-note" id="footNote">Akses panel ini hanya untuk administrator server.</p>
       </div>
     </main>
@@ -313,7 +336,86 @@
       document.getElementById('footNote').textContent = isSetup
         ? 'Akun ini akan menjadi administrator utama panel.'
         : 'Akses panel ini hanya untuk administrator server.';
+      if (!isSetup) {
+        const fw = document.getElementById('forgotWrap');
+        if (fw) fw.style.display = 'block';
+        const btn = document.getElementById('openForgotBtn');
+        if (btn && !data.telegramResetAvailable) {
+          btn.title = 'Bot Telegram belum dikonfigurasi di Pengaturan Panel';
+        }
+      }
     }
+
+    const forgotPanel = document.getElementById('forgotPanel');
+    const forgotMsg = document.getElementById('forgotMsg');
+    function showForgotMsg(text, isOk) {
+      forgotMsg.textContent = text;
+      forgotMsg.style.background = isOk ? 'rgba(61,214,179,0.12)' : 'rgba(240,113,103,0.10)';
+      forgotMsg.style.borderColor = isOk ? 'rgba(61,214,179,0.35)' : 'rgba(240,113,103,0.28)';
+      forgotMsg.style.color = isOk ? '#8DE8D2' : '#F28B83';
+      forgotMsg.classList.add('show');
+    }
+
+    document.getElementById('openForgotBtn').addEventListener('click', () => {
+      document.getElementById('authForm').style.display = 'none';
+      document.getElementById('forgotWrap').style.display = 'none';
+      forgotPanel.style.display = 'block';
+      forgotMsg.classList.remove('show');
+    });
+
+    document.getElementById('closeForgotBtn').addEventListener('click', () => {
+      forgotPanel.style.display = 'none';
+      document.getElementById('authForm').style.display = 'block';
+      document.getElementById('forgotWrap').style.display = 'block';
+    });
+
+    document.getElementById('sendOtpBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('sendOtpBtn');
+      btn.disabled = true;
+      btn.textContent = 'Mengirim OTP...';
+      forgotMsg.classList.remove('show');
+      try {
+        const res = await fetch('/api/auth/forgot-password', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) return showForgotMsg(data.error || 'Gagal mengirim OTP', false);
+        showForgotMsg(data.message || 'OTP dikirim ke Telegram.', true);
+        document.getElementById('otpVerifyFields').style.display = 'block';
+      } catch {
+        showForgotMsg('Gagal terhubung ke server.', false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Kirim Kode OTP ke Telegram';
+      }
+    });
+
+    document.getElementById('confirmResetBtn').addEventListener('click', async () => {
+      const code = document.getElementById('otpCode').value.trim();
+      const newPassword = document.getElementById('newAdminPass').value;
+      if (!code || !newPassword) return showForgotMsg('Kode OTP dan password baru wajib diisi.', false);
+      const btn = document.getElementById('confirmResetBtn');
+      btn.disabled = true;
+      btn.textContent = 'Memproses...';
+      try {
+        const res = await fetch('/api/auth/reset-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code, newPassword })
+        });
+        const data = await res.json();
+        if (!res.ok) return showForgotMsg(data.error || 'Gagal reset password', false);
+        showForgotMsg(data.message || 'Password berhasil direset!', true);
+        setTimeout(() => {
+          forgotPanel.style.display = 'none';
+          document.getElementById('authForm').style.display = 'block';
+          document.getElementById('forgotWrap').style.display = 'block';
+        }, 1200);
+      } catch {
+        showForgotMsg('Gagal terhubung ke server.', false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Simpan Password Baru';
+      }
+    });
 
     document.getElementById('authForm').addEventListener('submit', async (e) => {
       e.preventDefault();

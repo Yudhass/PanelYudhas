@@ -284,13 +284,22 @@ async function createDb() {
 }
 
 async function dropDb(name) {
-  if (!(await uiConfirm({ title: 'Hapus Database', message: 'Drop database ' + name + '? Data di dalamnya akan hilang permanen.', confirmText: 'Drop Database', danger: true }))) return;
-  showLoading('Menghapus database...');
+  const typed = await uiPrompt({
+    title: 'Konfirmasi Hapus Database',
+    message: `Backup .sql otomatis akan dibuat sebelum DROP DATABASE. Ketik persis nama database "${name}" untuk melanjutkan:`,
+    placeholder: name,
+    confirmText: 'Drop Database'
+  });
+  if (typed === null) return;
+  if (typed.trim() !== name) {
+    return uiToast('Nama database tidak cocok. Penghapusan dibatalkan.', 'warn');
+  }
+  showLoading('Membuat backup & menghapus database...');
   try {
     const res = await fetch('/api/mariadb/databases/' + encodeURIComponent(name), { method: 'DELETE' });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.error) return uiToast(data.error || 'Gagal menghapus database', 'error');
-    uiToast('Database dihapus', 'success');
+    uiToast(data.backupFile ? `Database dihapus (backup: ${data.backupFile})` : 'Database dihapus', 'success');
     await loadMariadb();
   } finally {
     hideLoading();

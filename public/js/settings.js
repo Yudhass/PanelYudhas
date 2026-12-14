@@ -13,8 +13,11 @@ function switchSetTab(tab) {
 
   if (tab === 'runtime') {
     loadPanelLogs();
+    loadSwapStatus();
   } else if (tab === 'firewall') {
     loadFirewall();
+  } else if (tab === 'security') {
+    loadLoginHistory();
   }
 }
 
@@ -113,6 +116,20 @@ async function loadSettings() {
       .join('');
 
     document.getElementById('set-raw-env').value = rawEnv || '';
+
+    // Notifications tab
+    const tgTokenEl = document.getElementById('set-tg-token');
+    if (tgTokenEl) tgTokenEl.value = settings.telegramBotToken || '';
+    const tgChatEl = document.getElementById('set-tg-chat');
+    if (tgChatEl) tgChatEl.value = settings.telegramChatId || '';
+    const whEl = document.getElementById('set-alert-webhook');
+    if (whEl) whEl.value = settings.alertWebhookUrl || '';
+    const alertEnEl = document.getElementById('set-alert-enabled');
+    if (alertEnEl) alertEnEl.checked = Boolean(settings.alertEnabled);
+    const alertDiskEl = document.getElementById('set-alert-disk');
+    if (alertDiskEl) alertDiskEl.value = settings.alertDiskThreshold ?? 90;
+    const alertRamEl = document.getElementById('set-alert-ram');
+    if (alertRamEl) alertRamEl.value = settings.alertRamThreshold ?? 90;
   } catch (err) {
     uiToast(err.message || 'Gagal memuat pengaturan panel', 'error');
   }
@@ -778,3 +795,201 @@ function exportPanelBackup() {
 
 loadSettings();
 loadFirewall();
+
+async function saveNotificationSettings() {
+  showLoading('Menyimpan pengaturan notifikasi...');
+  try {
+    const res = await fetch('/api/settings/notifications', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        telegramBotToken: document.getElementById('set-tg-token')?.value || '',
+        telegramChatId: document.getElementById('set-tg-chat')?.value || '',
+        alertWebhookUrl: document.getElementById('set-alert-webhook')?.value || '',
+        alertEnabled: Boolean(document.getElementById('set-alert-enabled')?.checked),
+        alertDiskThreshold: Number(document.getElementById('set-alert-disk')?.value || 90),
+        alertRamThreshold: Number(document.getElementById('set-alert-ram')?.value || 90)
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) return uiToast(data.error || 'Gagal menyimpan pengaturan', 'error');
+    uiToast('Pengaturan notifikasi & Telegram disimpan', 'success');
+  } finally {
+    hideLoading();
+  }
+}
+
+async function testNotificationSettings() {
+  showLoading('Mengirim pesan tes...');
+  try {
+    const res = await fetch('/api/settings/notifications/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        telegramBotToken: document.getElementById('set-tg-token')?.value || '',
+        telegramChatId: document.getElementById('set-tg-chat')?.value || '',
+        alertWebhookUrl: document.getElementById('set-alert-webhook')?.value || ''
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) return uiToast(data.error || 'Tes notifikasi gagal', 'error');
+    uiToast('Pesan tes berhasil dikirim!', 'success');
+  } finally {
+    hideLoading();
+  }
+}
+
+async function checkAlertsNow() {
+  showLoading('Memeriksa kesehatan server...');
+  try {
+    const res = await fetch('/api/settings/notifications/check-now', { method: 'POST' });
+    const data = await res.json();
+    const box = document.getElementById('set-alert-check-result');
+    if (box) {
+      box.classList.remove('hidden');
+      if (!res.ok || data.error) {
+        box.textContent = data.error || 'Gagal memeriksa kesehatan server';
+      } else if (!data.issues || !data.issues.length) {
+        box.textContent = 'Semua layanan (Disk, RAM, Nginx, MariaDB, PM2) dalam kondisi normal.';
+      } else {
+        box.textContent = data.issues.map(i => `[${i.level}] ${i.title}: ${i.message}`).join('\n');
+      }
+    }
+    if (res.ok) uiToast(`Pengecekan selesai (${(data.issues || []).length} masalah terdeteksi)`, 'info');
+  } finally {
+    hideLoading();
+  }
+}
+
+
+async function loadLoginHistory() {
+  const tbody = document.getElementById('set-login-history-body');
+  if (!tbody) return;
+  try {
+    const res = await fetch('/api/settings/login-history');
+    const data = await res.json();
+    const list = data.history || [];
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="4" class="py-3 text-[#7E8D9C]">Belum ada riwayat login tercatat.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.slice(0, 20).map((item) => {
+      const dt = item.timestamp ? new Date(item.timestamp).toLocaleString('id-ID') : '-';
+      const newBadge = item.isNewIp ? '<span class="ml-1.5 badge badge-warn">IP Baru</span>' : '';
+      return `<tr>
+        <td class="py-2 pr-3 mono text-[#9AA8B6] whitespace-nowrap">${escapeHtml(dt)}</td>
+        <td class="py-2 pr-3 mono text-[#E7EDF2] whitespace-nowrap">${escapeHtml(item.ip || '-')}${newBadge}</td>
+        <td class="py-2 pr-3 mono text-[#9FE8D6]">${escapeHtml(item.username || '-')}</td>
+        <td class="py-2 text-[#8B99A7] truncate max-w-[260px]" title="${escapeHtml(item.userAgent || '')}">${escapeHtml(item.userAgent || '-')}</td>
+      </tr>`;
+    }).join('');
+  } catch {
+    tbody.innerHTML = '<tr><td colspan="4" class="py-3 text-[#F07167]">Gagal memuat riwayat login.</td></tr>';
+  }
+}
+
+async function loadSwapStatus() {
+  const badge = document.getElementById('set-swap-badge');
+  const info = document.getElementById('set-swap-info');
+  const remBtn = document.getElementById('set-swap-remove-btn');
+  if (!badge || !info) return;
+  try {
+    const res = await fetch('/api/settings/swap');
+    const data = await res.json();
+    if (data.active) {
+      badge.className = 'badge badge-on';
+      badge.textContent = `Aktif (${data.totalMb} MB)`;
+      info.textContent = `Swap terpakai: ${data.usedMb} MB / ${data.totalMb} MB` + (data.swaps?.length ? ` (${data.swaps.map(s => s.name).join(', ')})` : '');
+    } else {
+      badge.className = 'badge badge-off';
+      badge.textContent = 'Tidak Ada Swap';
+      info.textContent = 'Server belum memiliki swap aktif.';
+    }
+    if (remBtn) remBtn.classList.toggle('hidden', !data.hasSwapfile);
+  } catch {
+    badge.className = 'badge badge-off';
+    badge.textContent = 'Error';
+  }
+}
+
+async function createSwap(sizeGb) {
+  const ok = await uiConfirm({
+    title: `Buat Swap ${sizeGb} GB`,
+    message: `Panel akan membuat /swapfile sebesar ${sizeGb} GB, mengaktifkannya dengan swapon, dan mendaftarkannya ke /etc/fstab. Lanjutkan?`,
+    confirmText: `Buat Swap ${sizeGb} GB`
+  });
+  if (!ok) return;
+  showLoading(`Membuat /swapfile (${sizeGb} GB)...`);
+  try {
+    const res = await fetch('/api/settings/swap', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'create', sizeGb })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Gagal membuat swap');
+    uiToast(data.message || 'Swap berhasil dibuat', 'success');
+    await loadSwapStatus();
+  } catch (err) {
+    uiToast(err.message, 'error');
+  } finally {
+    hideLoading();
+  }
+}
+
+async function removeSwap() {
+  const ok = await uiConfirm({
+    title: 'Hapus /swapfile',
+    message: 'Menonaktifkan dan menghapus /swapfile dari server serta /etc/fstab. Lanjutkan?',
+    confirmText: 'Hapus Swapfile',
+    danger: true
+  });
+  if (!ok) return;
+  showLoading('Menghapus /swapfile...');
+  try {
+    const res = await fetch('/api/settings/swap', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'remove' })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Gagal menghapus swap');
+    uiToast(data.message || 'Swapfile dihapus', 'success');
+    await loadSwapStatus();
+  } catch (err) {
+    uiToast(err.message, 'error');
+  } finally {
+    hideLoading();
+  }
+}
+
+async function importPanelBackup(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    const ok = await uiConfirm({
+      title: 'Impor Konfigurasi Panel',
+      message: `Terapkan konfigurasi dari "${file.name}" ke panel ini? Pengaturan umum, keamanan, dan path layanan akan diperbarui.`,
+      confirmText: 'Impor Sekarang'
+    });
+    if (!ok) return;
+    showLoading('Mengimpor konfigurasi...');
+    const res = await fetch('/api/settings/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(parsed)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Gagal mengimpor konfigurasi');
+    uiToast(data.message || 'Konfigurasi berhasil diimpor', 'success');
+    if (data.restartRequired) showRestartBanner(true);
+    await loadSettings();
+  } catch (err) {
+    uiToast(err.message || 'File JSON tidak valid', 'error');
+  } finally {
+    hideLoading();
+  }
+}

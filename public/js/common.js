@@ -222,9 +222,179 @@ async function applyPanelRuntimeSettings() {
     document.querySelectorAll('aside span').forEach((sp) => {
       if (sp.textContent && sp.textContent.trim().startsWith('Panel aktif di port')) {
         sp.textContent = `Panel aktif di port ${meta.port || '8888'}`;
+        const footer = sp.closest('.soft-divider');
+        if (footer && !document.getElementById('sidebar-version-row')) {
+          const verRow = document.createElement('a');
+          verRow.id = 'sidebar-version-row';
+          verRow.href = '/changelog';
+          verRow.className = 'flex items-center justify-between text-[11px] text-[#7BE3C9] hover:text-[#9FE8D6] transition px-0.5';
+          verRow.innerHTML = `<span class="mono">v${escapeHtml(meta.version || '1.2.0')}</span><span class="underline decoration-dotted">Apa yang baru</span>`;
+          footer.insertBefore(verRow, sp.parentElement.nextSibling);
+        }
       }
     });
   } catch {}
 }
 
 document.addEventListener('DOMContentLoaded', applyPanelRuntimeSettings);
+
+/* ==================== Command Palette (Ctrl+K) ==================== */
+let ypCmdkItems = [];
+let ypCmdkLoadedDynamic = false;
+let ypCmdkActiveIdx = 0;
+
+const YP_STATIC_CMDK = [
+  { group: 'Halaman', label: 'Dashboard', keywords: 'home ringkasan grafik', url: '/dashboard' },
+  { group: 'Halaman', label: 'Monitor Server & Trafik', keywords: 'cpu ram disk network traffic', url: '/monitor' },
+  { group: 'Halaman', label: 'File Manager', keywords: 'berkas folder edit upload', url: '/files' },
+  { group: 'Halaman', label: 'Projek PHP', keywords: 'laravel wordpress fpm', url: '/php-projects' },
+  { group: 'Halaman', label: 'Projek Node.js (PM2)', keywords: 'node pm2 script', url: '/node-projects' },
+  { group: 'Halaman', label: 'Nginx Virtual Host & SSL', keywords: 'vhost domain https certbot', url: '/nginx' },
+  { group: 'Halaman', label: 'MariaDB Database', keywords: 'mysql sql user', url: '/mariadb' },
+  { group: 'Halaman', label: 'phpMyAdmin', keywords: 'pma db', url: '/phpmyadmin' },
+  { group: 'Halaman', label: 'Cloudflare Tunnel', keywords: 'cloudflared tunnel', url: '/cloudflare' },
+  { group: 'Halaman', label: 'Backup Source Code & Jadwal', keywords: 'zip rclone retensi', url: '/backup-sc' },
+  { group: 'Halaman', label: 'Backup Database', keywords: 'mysqldump sql', url: '/backup-db' },
+  { group: 'Halaman', label: 'Node.js Manager', keywords: 'nvm versi node', url: '/pm2' },
+  { group: 'Halaman', label: 'PHP Manager', keywords: 'versi php ekstensi', url: '/php' },
+  { group: 'Halaman', label: 'Terminal & SSH', keywords: 'bash shell console', url: '/terminal' },
+  { group: 'Halaman', label: 'Cron Jobs', keywords: 'jadwal cron', url: '/cron' },
+  { group: 'Halaman', label: 'Log Viewer & Audit Log', keywords: 'error syslog audit jsonl', url: '/logs' },
+  { group: 'Halaman', label: 'Pengaturan Panel & Telegram', keywords: 'settings bot telegram alert', url: '/settings' },
+  { group: 'Halaman', label: 'Apa yang baru (Changelog)', keywords: 'changelog versi update baru', url: '/changelog' },
+  { group: 'Aksi Cepat', label: 'Wizard Buat Website Baru', keywords: 'wizard domain ssl database', url: '/nginx?wizard=1' }
+];
+
+function ensureCmdkModal() {
+  if (document.getElementById('yp-cmdk-backdrop')) return;
+  const el = document.createElement('div');
+  el.id = 'yp-cmdk-backdrop';
+  el.className = 'yp-cmdk-backdrop';
+  el.innerHTML = `
+    <div class="yp-cmdk-box" role="dialog" aria-modal="true" aria-label="Command Palette">
+      <div class="yp-cmdk-input-row">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3DD6B3" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="yp-cmdk-input" class="yp-cmdk-input" placeholder="Cari halaman, site Nginx, atau app Node.js..." autocomplete="off">
+        <span class="yp-cmdk-tag mono">Esc</span>
+      </div>
+      <div id="yp-cmdk-list" class="yp-cmdk-list"></div>
+    </div>`;
+  el.addEventListener('click', (e) => {
+    if (e.target === el) closeCmdk();
+  });
+  document.body.appendChild(el);
+
+  const inp = document.getElementById('yp-cmdk-input');
+  inp.addEventListener('input', () => {
+    ypCmdkActiveIdx = 0;
+    renderCmdkList();
+  });
+  inp.addEventListener('keydown', (e) => {
+    const filtered = getFilteredCmdk();
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (filtered.length) ypCmdkActiveIdx = (ypCmdkActiveIdx + 1) % filtered.length;
+      renderCmdkList();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (filtered.length) ypCmdkActiveIdx = (ypCmdkActiveIdx - 1 + filtered.length) % filtered.length;
+      renderCmdkList();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const chosen = filtered[ypCmdkActiveIdx];
+      if (chosen) {
+        closeCmdk();
+        window.location.href = chosen.url;
+      }
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      closeCmdk();
+    }
+  });
+}
+
+function getFilteredCmdk() {
+  const q = (document.getElementById('yp-cmdk-input')?.value || '').trim().toLowerCase();
+  const all = [...YP_STATIC_CMDK, ...ypCmdkItems];
+  if (!q) return all.slice(0, 14);
+  return all.filter((item) =>
+    item.label.toLowerCase().includes(q) ||
+    item.group.toLowerCase().includes(q) ||
+    (item.keywords || '').toLowerCase().includes(q)
+  ).slice(0, 16);
+}
+
+function renderCmdkList() {
+  const listEl = document.getElementById('yp-cmdk-list');
+  if (!listEl) return;
+  const items = getFilteredCmdk();
+  if (!items.length) {
+    listEl.innerHTML = '<div class="text-xs text-[#7E8D9C] py-6 text-center">Tidak ada hasil yang cocok.</div>';
+    return;
+  }
+  if (ypCmdkActiveIdx >= items.length) ypCmdkActiveIdx = 0;
+  listEl.innerHTML = items.map((item, idx) => `
+    <div class="yp-cmdk-item ${idx === ypCmdkActiveIdx ? 'active' : ''}" onclick="window.location.href='${escapeJs(item.url)}'">
+      <span class="truncate">${escapeHtml(item.label)}</span>
+      <span class="yp-cmdk-tag shrink-0">${escapeHtml(item.group)}</span>
+    </div>
+  `).join('');
+}
+
+async function loadDynamicCmdkItems() {
+  if (ypCmdkLoadedDynamic) return;
+  ypCmdkLoadedDynamic = true;
+  try {
+    const [nxRes, pm2Res] = await Promise.all([
+      fetch('/api/nginx/sites').then(r => r.ok ? r.json() : {}).catch(() => ({})),
+      fetch('/api/pm2/list').then(r => r.ok ? r.json() : {}).catch(() => ({}))
+    ]);
+    const dynamic = [];
+    for (const s of (nxRes.sites || [])) {
+      dynamic.push({
+        group: 'Site Nginx',
+        label: s.name,
+        keywords: `nginx site ${s.name}`,
+        url: '/nginx'
+      });
+    }
+    for (const a of (pm2Res.apps || [])) {
+      dynamic.push({
+        group: 'App Node.js',
+        label: `${a.name} (${a.status || 'unknown'})`,
+        keywords: `pm2 node ${a.name} ${a.cwd || ''}`,
+        url: `/node-projects?project=${encodeURIComponent(a.name)}`
+      });
+    }
+    ypCmdkItems = dynamic;
+    renderCmdkList();
+  } catch {}
+}
+
+function openCmdk() {
+  ensureCmdkModal();
+  const backdrop = document.getElementById('yp-cmdk-backdrop');
+  const inp = document.getElementById('yp-cmdk-input');
+  ypCmdkActiveIdx = 0;
+  backdrop.classList.add('open');
+  if (inp) {
+    inp.value = '';
+    setTimeout(() => inp.focus(), 10);
+  }
+  renderCmdkList();
+  loadDynamicCmdkItems();
+}
+
+function closeCmdk() {
+  const backdrop = document.getElementById('yp-cmdk-backdrop');
+  if (backdrop) backdrop.classList.remove('open');
+}
+
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    const backdrop = document.getElementById('yp-cmdk-backdrop');
+    if (backdrop && backdrop.classList.contains('open')) closeCmdk();
+    else openCmdk();
+  }
+});

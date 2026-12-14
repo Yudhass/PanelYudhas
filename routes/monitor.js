@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { exec } = require('child_process');
 const trafficCollector = require('../lib/trafficCollector');
+const { getUptimeResults, runUptimeChecksOnce } = require('../lib/uptimeMonitor');
 const router = express.Router();
 
 const availDir = process.env.NGINX_SITES_AVAILABLE || '/etc/nginx/sites-available';
@@ -303,6 +304,39 @@ router.post('/traffic/prune', (req, res) => {
   try {
     const result = trafficCollector.pruneTrafficData();
     res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+
+router.get('/disk-top', async (req, res) => {
+  const target = String(req.query.path || '/').trim() || '/';
+  const resolved = path.resolve(target);
+  const exclude = ['/proc', '/sys', '/dev', '/run'];
+  const r = await runCmd(`du -B1 --max-depth=2 --exclude=/proc --exclude=/sys --exclude=/dev --exclude=/run "${resolved.replace(/"/g, '')}" 2>/dev/null | sort -rn | head -n 25`);
+  const folders = [];
+  for (const line of String(r.stdout || '').split(/\r?\n/)) {
+    const m = line.trim().match(/^(\d+)\s+(.+)$/);
+    if (!m) continue;
+    const size = Number(m[1]) || 0;
+    const dir = m[2].trim();
+    if (dir === resolved || exclude.some((ex) => dir === ex || dir.startsWith(ex + '/'))) continue;
+    folders.push({ path: dir, size });
+    if (folders.length >= 10) break;
+  }
+  res.json({ root: resolved, folders });
+});
+
+
+router.get('/uptime', (req, res) => {
+  res.json({ domains: getUptimeResults() });
+});
+
+router.post('/uptime/check-now', async (req, res) => {
+  try {
+    const domains = await runUptimeChecksOnce();
+    res.json({ success: true, domains });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

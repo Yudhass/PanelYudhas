@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const { spawn } = require('child_process');
+const { logAudit } = require('../lib/auditLog');
 const router = express.Router();
 const sqlUpload = multer({ dest: '/tmp/yudha-panel-sql/' });
 
@@ -142,6 +143,38 @@ router.post('/databases', async (req, res) => {
   }
 });
 
+function backupDatabaseBeforeDrop(dbName) {
+  return new Promise((resolve) => {
+    const backupDir = '/var/backups/yudhapanel';
+    try { fs.mkdirSync(backupDir, { recursive: true }); } catch {}
+    const ts = new Date().toISOString().replace(/[:.]/g, '-');
+    const outPath = path.join(backupDir, `pre-drop-${dbName}-${ts}.sql`);
+    const args = [];
+    if (process.env.DB_SOCKET && fs.existsSync(process.env.DB_SOCKET)) {
+      args.push('--socket=' + process.env.DB_SOCKET);
+    } else {
+      args.push('-h', process.env.DB_HOST || '127.0.0.1', '-P', String(process.env.DB_PORT || 3306));
+    }
+    args.push('-u', process.env.DB_ROOT_USER || 'root');
+    if (process.env.DB_ROOT_PASS) args.push(`-p${process.env.DB_ROOT_PASS}`);
+    args.push('--single-transaction', '--routines', '--triggers', dbName);
+
+    const out = fs.createWriteStream(outPath);
+    const proc = spawn('mysqldump', args);
+    proc.stdout.pipe(out);
+    proc.on('error', () => resolve(null));
+    proc.on('close', (code) => {
+      out.end();
+      if (code === 0 && fs.existsSync(outPath) && fs.statSync(outPath).size > 0) {
+        resolve(outPath);
+      } else {
+        try { fs.unlinkSync(outPath); } catch {}
+        resolve(null);
+      }
+    });
+  });
+}
+
 router.delete('/databases/:name', async (req, res) => {
   const dbName = req.params.name;
   if (!/^[a-zA-Z0-9_]+$/.test(dbName)) return res.status(400).json({ error: 'Nama database tidak valid' });
@@ -150,9 +183,11 @@ router.delete('/databases/:name', async (req, res) => {
   }
   let conn;
   try {
+    const backupFile = await backupDatabaseBeforeDrop(dbName);
     conn = await getConn();
     await conn.query(`DROP DATABASE IF EXISTS \`${dbName}\``);
-    res.json({ success: true });
+    logAudit({ req, action: 'db:drop', target: dbName, detail: backupFile ? `auto-backup: ${backupFile}` : '' });
+    res.json({ success: true, backupFile });
   } catch (err) {
     res.status(500).json({ error: err.message });
   } finally {
@@ -267,6 +302,7 @@ router.post('/query', async (req, res) => {
   try {
     conn = await getConn();
     const [result] = await conn.query(sql);
+    logAudit({ req, action: 'db:query', target: 'mariadb', detail: String(sql).slice(0, 200) });
     res.json({ result });
   } catch (err) {
     res.status(500).json({ error: err.message });

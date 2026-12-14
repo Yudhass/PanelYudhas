@@ -4,10 +4,97 @@ const path = require('path');
 const multer = require('multer');
 const AdmZip = require('adm-zip');
 const { readPanelSettings } = require('./settings');
+const { logAudit } = require('../lib/auditLog');
 const { execFile } = require('child_process');
 const router = express.Router();
 
 const upload = multer({ dest: '/tmp/yudha-panel-uploads/' });
+
+const crypto = require('crypto');
+const TRASH_DIR = process.env.YUDHA_TRASH_DIR || '/var/backups/yudhapanel/.trash';
+const TRASH_FILES_DIR = path.join(TRASH_DIR, 'files');
+const TRASH_INDEX_FILE = path.join(TRASH_DIR, 'index.json');
+
+const TRASH_RETENTION_DAYS = 7;
+const CRITICAL_PATHS = new Set([
+  '/', '/bin', '/boot', '/dev', '/etc', '/home', '/lib', '/lib64',
+  '/opt', '/proc', '/root', '/run', '/sbin', '/srv', '/sys', '/tmp',
+  '/usr', '/var', '/var/www', '/var/log', '/var/backups'
+]);
+
+function isCriticalPath(targetPath) {
+  const resolved = path.resolve(String(targetPath || ''));
+  return CRITICAL_PATHS.has(resolved);
+}
+
+function purgeExpiredTrash(retentionDays = TRASH_RETENTION_DAYS) {
+  try {
+    const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
+    const index = readTrashIndex();
+    const kept = [];
+    let purged = 0;
+    for (const item of index) {
+      const filePath = path.join(TRASH_FILES_DIR, item.trashName || '');
+      const deletedMs = item.deletedAt ? new Date(item.deletedAt).getTime() : 0;
+      if (!fs.existsSync(filePath)) continue;
+      if (deletedMs && deletedMs < cutoff) {
+        try {
+          fs.rmSync(filePath, { recursive: true, force: true });
+          purged++;
+        } catch {}
+      } else {
+        kept.push(item);
+      }
+    }
+    if (purged > 0 || kept.length !== index.length) {
+      writeTrashIndex(kept);
+    }
+    return kept;
+  } catch {
+    return readTrashIndex();
+  }
+}
+
+setInterval(() => purgeExpiredTrash(TRASH_RETENTION_DAYS), 6 * 60 * 60 * 1000).unref();
+
+function readTrashIndex() {
+  try {
+    if (fs.existsSync(TRASH_INDEX_FILE)) {
+      const arr = JSON.parse(fs.readFileSync(TRASH_INDEX_FILE, 'utf8'));
+      return Array.isArray(arr) ? arr : [];
+    }
+  } catch {}
+  return [];
+}
+
+function writeTrashIndex(items) {
+  fs.mkdirSync(TRASH_DIR, { recursive: true });
+  fs.writeFileSync(TRASH_INDEX_FILE, JSON.stringify(items, null, 2), 'utf8');
+}
+
+function safeMoveSync(srcPath, destPath) {
+  fs.mkdirSync(path.dirname(destPath), { recursive: true });
+  try {
+    fs.renameSync(srcPath, destPath);
+  } catch (err) {
+    if (err && err.code === 'EXDEV') {
+      fs.cpSync(srcPath, destPath, { recursive: true, preserveTimestamps: true });
+      fs.rmSync(srcPath, { recursive: true, force: true });
+    } else {
+      throw err;
+    }
+  }
+}
+
+function getPathSizeSync(targetPath) {
+  try {
+    const st = fs.statSync(targetPath);
+    return st.size || 0;
+  } catch {
+    return 0;
+  }
+}
+
 
 function extractZipWithSkip(zip, outDir, skipList) {
   const resolvedOut = path.resolve(outDir);
@@ -104,6 +191,7 @@ router.post('/write', (req, res) => {
   try {
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     fs.writeFileSync(filePath, content ?? '', 'utf8');
+    logAudit({ req, action: 'file:write', target: filePath });
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -124,6 +212,7 @@ router.post('/mkdir', (req, res) => {
 router.post('/rename', (req, res) => {
   const { oldPath, newPath } = req.body;
   if (!oldPath || !newPath) return res.status(400).json({ error: 'Path lama dan baru wajib diisi' });
+  if (isCriticalPath(oldPath)) return res.status(403).json({ error: `Path kritis (${path.resolve(oldPath)}) tidak boleh diubah namanya.` });
   try {
     fs.renameSync(oldPath, newPath);
     res.json({ success: true });
@@ -149,6 +238,7 @@ router.post('/move', (req, res) => {
     for (const rawSrc of sourcePaths) {
       if (!rawSrc) continue;
       const resolvedSrc = path.resolve(rawSrc);
+      if (isCriticalPath(resolvedSrc)) return res.status(403).json({ error: `Path kritis (${resolvedSrc}) tidak boleh dipindahkan.` });
       if (!fs.existsSync(resolvedSrc)) continue;
 
       if (resolvedDestDir === resolvedSrc || resolvedDestDir.startsWith(resolvedSrc + path.sep)) {
@@ -178,7 +268,7 @@ router.post('/move', (req, res) => {
 });
 
 router.delete('/delete', (req, res) => {
-  const { targetPath, targetPaths } = req.body || {};
+  const { targetPath, targetPaths, permanent = false } = req.body || {};
   const list = Array.isArray(targetPaths) && targetPaths.length
     ? targetPaths
     : (targetPath ? [targetPath] : []);
@@ -187,13 +277,129 @@ router.delete('/delete', (req, res) => {
 
   try {
     let deletedCount = 0;
+    const trashIndex = permanent ? null : readTrashIndex();
+
     for (const rawPath of list) {
       if (!rawPath) continue;
       const resolved = path.resolve(rawPath);
-      if (resolved === '/') return res.status(400).json({ error: 'Tidak dapat menghapus root direktori (/)' });
-      fs.rmSync(resolved, { recursive: true, force: true });
+      if (isCriticalPath(resolved)) return res.status(403).json({ error: `Path kritis sistem (${resolved}) diblokir dari penghapusan.` });
+      if (!fs.existsSync(resolved)) continue;
+
+      if (permanent) {
+        fs.rmSync(resolved, { recursive: true, force: true });
+        deletedCount++;
+      } else {
+        fs.mkdirSync(TRASH_FILES_DIR, { recursive: true });
+        const id = crypto.randomBytes(8).toString('hex');
+        const baseName = path.basename(resolved);
+        const isDir = fs.statSync(resolved).isDirectory();
+        const size = getPathSizeSync(resolved);
+        const trashName = `${id}_${baseName}`;
+        const destPath = path.join(TRASH_FILES_DIR, trashName);
+        safeMoveSync(resolved, destPath);
+        trashIndex.unshift({
+          id,
+          name: baseName,
+          originalPath: resolved,
+          trashName,
+          isDirectory: isDir,
+          size,
+          deletedAt: new Date().toISOString()
+        });
+        deletedCount++;
+      }
+    }
+
+    if (!permanent && trashIndex) {
+      writeTrashIndex(trashIndex);
+    }
+
+    logAudit({
+      req,
+      action: permanent ? 'file:delete-permanent' : 'file:trash',
+      target: list.join(', '),
+      detail: `${deletedCount} item`
+    });
+    res.json({ success: true, deletedCount, permanent: Boolean(permanent) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/trash', (req, res) => {
+  try {
+    const items = purgeExpiredTrash(TRASH_RETENTION_DAYS);
+    res.json({ items, trashDir: TRASH_DIR, retentionDays: TRASH_RETENTION_DAYS });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/trash/restore', (req, res) => {
+  const { id, ids } = req.body || {};
+  const targetIds = new Set(Array.isArray(ids) && ids.length ? ids : (id ? [id] : []));
+  if (!targetIds.size) return res.status(400).json({ error: 'Pilih item yang akan dipulihkan' });
+
+  try {
+    const index = readTrashIndex();
+    const remaining = [];
+    const restored = [];
+
+    for (const item of index) {
+      if (!targetIds.has(item.id)) {
+        remaining.push(item);
+        continue;
+      }
+      const srcPath = path.join(TRASH_FILES_DIR, item.trashName || '');
+      if (!fs.existsSync(srcPath)) continue;
+
+      let destPath = item.originalPath;
+      if (fs.existsSync(destPath)) {
+        const parsed = path.parse(destPath);
+        destPath = path.join(parsed.dir, `${parsed.name}_restored_${Date.now()}${parsed.ext}`);
+      }
+      safeMoveSync(srcPath, destPath);
+      restored.push(destPath);
+    }
+
+    writeTrashIndex(remaining);
+    logAudit({ req, action: 'file:restore', target: restored.join(', '), detail: `${restored.length} item` });
+    res.json({ success: true, restoredCount: restored.length, restored });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.delete('/trash', (req, res) => {
+  const { id, ids, emptyAll = false } = req.body || {};
+  try {
+    const index = readTrashIndex();
+    if (emptyAll) {
+      for (const item of index) {
+        const p = path.join(TRASH_FILES_DIR, item.trashName || '');
+        if (fs.existsSync(p)) fs.rmSync(p, { recursive: true, force: true });
+      }
+      writeTrashIndex([]);
+      logAudit({ req, action: 'file:trash-empty', target: 'all', detail: `${index.length} item` });
+      return res.json({ success: true, deletedCount: index.length });
+    }
+
+    const targetIds = new Set(Array.isArray(ids) && ids.length ? ids : (id ? [id] : []));
+    if (!targetIds.size) return res.status(400).json({ error: 'Pilih item yang akan dihapus permanen' });
+
+    const remaining = [];
+    let deletedCount = 0;
+    for (const item of index) {
+      if (!targetIds.has(item.id)) {
+        remaining.push(item);
+        continue;
+      }
+      const p = path.join(TRASH_FILES_DIR, item.trashName || '');
+      if (fs.existsSync(p)) fs.rmSync(p, { recursive: true, force: true });
       deletedCount++;
     }
+    writeTrashIndex(remaining);
+    logAudit({ req, action: 'file:delete-permanent', target: `trash:${Array.from(targetIds).join(',')}` });
     res.json({ success: true, deletedCount });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -326,6 +532,9 @@ router.post('/compress', (req, res) => {
     for (const rawPath of list) {
       if (!rawPath) continue;
       const resolved = path.resolve(rawPath);
+      if (isCriticalPath(resolved) && (recursive || resolved === '/')) {
+        return res.status(403).json({ error: `Chmod rekursif pada path kritis (${resolved}) diblokir demi keamanan.` });
+      }
       if (!fs.existsSync(resolved)) continue;
       const stat = fs.statSync(resolved);
       if (stat.isDirectory()) {

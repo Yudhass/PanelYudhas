@@ -78,3 +78,41 @@ function toggleLogAutoRefresh() {
 }
 
 document.addEventListener('DOMContentLoaded', loadLogSources);
+
+async function loadLogSummary() {
+  const badge = document.getElementById('log-usage-badge');
+  if (!badge) return;
+  try {
+    const res = await fetch('/api/logs/summary');
+    const data = await res.json();
+    badge.textContent = `Nginx: ${formatBytes(data.nginx?.total || 0)} | PM2: ${formatBytes(data.pm2?.total || 0)}`;
+  } catch {}
+}
+
+async function rotateLogs(target) {
+  const label = target === 'all' ? 'Nginx & PM2' : target.toUpperCase();
+  const ok = await uiConfirm({
+    title: `Rotasi / Bersihkan Log ${label}`,
+    message: `Log ${label} akan dirotasi/dikosongkan untuk membebaskan ruang disk. Lanjutkan?`,
+    confirmText: 'Ya, Bersihkan'
+  });
+  if (!ok) return;
+  showLoading(`Membersihkan log ${label}...`);
+  try {
+    const res = await fetch('/api/logs/rotate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ target })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Gagal merotasi log');
+    uiToast(data.message || 'Log berhasil dibersihkan', 'success');
+    await Promise.all([loadLogSummary(), loadLogSources()]);
+  } catch (err) {
+    uiToast(err.message, 'error');
+  } finally {
+    hideLoading();
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadLogSummary);

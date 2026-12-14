@@ -8,6 +8,7 @@ const mysql = require('mysql2/promise');
 const multer = require('multer');
 const { exec } = require('child_process');
 const trafficCollector = require('../lib/trafficCollector');
+const { sendTelegramMessage, sendWebhookMessage, runHealthChecksOnce } = require('../lib/telegram');
 
 const router = express.Router();
 
@@ -39,7 +40,13 @@ const DEFAULT_SETTINGS = {
   terminalFontSize: 13,
   monitorDefaultIntervalMs: 2000,
   monitorHistoryPoints: 30,
-  trafficRetentionDays: 180
+  trafficRetentionDays: 180,
+  telegramBotToken: '',
+  telegramChatId: '',
+  alertWebhookUrl: '',
+  alertEnabled: false,
+  alertDiskThreshold: 90,
+  alertRamThreshold: 90
 };
 
 function readPanelSettings() {
@@ -147,10 +154,19 @@ function getRuntimeInfo() {
   };
 }
 
+function getPanelVersion() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(PKG_FILE, 'utf8'));
+    if (pkg && pkg.version) return pkg.version;
+  } catch {}
+  return '1.2.0';
+}
+
 function getPublicMeta() {
   const settings = readPanelSettings();
   const { map } = readEnvFile();
   return {
+    version: getPanelVersion(),
     panelName: settings.panelName,
     panelSubtitle: settings.panelSubtitle,
     panelDomain: settings.panelDomain,
@@ -896,6 +912,225 @@ router.post('/firewall/preset', async (req, res) => {
   }
 
   return res.status(400).json({ error: 'Preset tidak dikenal.' });
+});
+
+router.post('/notifications', (req, res) => {
+  const {
+    telegramBotToken,
+    telegramChatId,
+    alertWebhookUrl,
+    alertEnabled,
+    alertDiskThreshold,
+    alertRamThreshold
+  } = req.body || {};
+
+  const saved = writePanelSettings({
+    ...readPanelSettings(),
+    telegramBotToken: String(telegramBotToken || '').trim(),
+    telegramChatId: String(telegramChatId || '').trim(),
+    alertWebhookUrl: String(alertWebhookUrl || '').trim(),
+    alertEnabled: Boolean(alertEnabled),
+    alertDiskThreshold: Math.min(99, Math.max(50, Number(alertDiskThreshold) || 90)),
+    alertRamThreshold: Math.min(99, Math.max(50, Number(alertRamThreshold) || 90))
+  });
+  res.json({ success: true, settings: saved });
+});
+
+router.post('/notifications/test', async (req, res) => {
+  const { telegramBotToken, telegramChatId, alertWebhookUrl } = req.body || {};
+  const results = {};
+  if (telegramBotToken || telegramChatId || readPanelSettings().telegramBotToken) {
+    results.telegram = await sendTelegramMessage(
+      '✅ <b>Tes Notifikasi YudhaPanel</b>\nBot Telegram terhubung dengan sukses!',
+      telegramBotToken,
+      telegramChatId
+    );
+  }
+  const whUrl = String(alertWebhookUrl || readPanelSettings().alertWebhookUrl || '').trim();
+  if (whUrl) {
+    results.webhook = await sendWebhookMessage('Tes Notifikasi YudhaPanel', 'Webhook alert terhubung dengan sukses!', 'info', whUrl);
+  }
+  if (!results.telegram && !results.webhook) {
+    return res.status(400).json({ error: 'Isi Telegram Bot Token & Chat ID atau URL Webhook terlebih dahulu.' });
+  }
+  const anyOk = (results.telegram && results.telegram.ok) || (results.webhook && results.webhook.ok);
+  if (!anyOk) {
+    return res.status(500).json({ error: results.telegram?.error || results.webhook?.error || 'Gagal mengirim notifikasi tes', results });
+  }
+  res.json({ success: true, results });
+});
+
+router.post('/notifications/check-now', async (req, res) => {
+  try {
+    const out = await runHealthChecksOnce({ manual: true });
+    res.json({ success: true, ...out });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+
+const LOGIN_HISTORY_FILE = path.join(ROOT_DIR, 'config', 'login-history.json');
+const PROJECT_NOTES_FILE = path.join(ROOT_DIR, 'config', 'project-notes.json');
+
+function readProjectNotes() {
+  try {
+    if (fs.existsSync(PROJECT_NOTES_FILE)) {
+      const data = JSON.parse(fs.readFileSync(PROJECT_NOTES_FILE, 'utf8'));
+      return data && typeof data === 'object' ? data : {};
+    }
+  } catch {}
+  return {};
+}
+
+router.get('/changelog', (req, res) => {
+  const clFile = path.join(ROOT_DIR, 'CHANGELOG.md');
+  let content = '';
+  try {
+    if (fs.existsSync(clFile)) content = fs.readFileSync(clFile, 'utf8');
+  } catch {}
+  res.json({ version: getPanelVersion(), content });
+});
+
+router.get('/login-history', (req, res) => {
+  try {
+    const history = fs.existsSync(LOGIN_HISTORY_FILE)
+      ? JSON.parse(fs.readFileSync(LOGIN_HISTORY_FILE, 'utf8'))
+      : [];
+    res.json({ history: Array.isArray(history) ? history : [] });
+  } catch {
+    res.json({ history: [] });
+  }
+});
+
+router.get('/project-notes', (req, res) => {
+  const key = String(req.query.key || '').trim();
+  const notes = readProjectNotes();
+  if (key) return res.json({ key, ...(notes[key] || { note: '', updatedAt: null }) });
+  res.json({ notes });
+});
+
+router.post('/project-notes', (req, res) => {
+  const { key, note } = req.body || {};
+  const cleanKey = String(key || '').trim();
+  if (!cleanKey || cleanKey.length > 120) {
+    return res.status(400).json({ error: 'Key projek tidak valid.' });
+  }
+  const notes = readProjectNotes();
+  const cleanNote = String(note || '').slice(0, 2000);
+  if (!cleanNote.trim()) {
+    delete notes[cleanKey];
+  } else {
+    notes[cleanKey] = { note: cleanNote, updatedAt: new Date().toISOString() };
+  }
+  fs.mkdirSync(path.dirname(PROJECT_NOTES_FILE), { recursive: true });
+  fs.writeFileSync(PROJECT_NOTES_FILE, JSON.stringify(notes, null, 2));
+  res.json({ success: true, key: cleanKey, entry: notes[cleanKey] || { note: '', updatedAt: null } });
+});
+
+router.get('/swap', async (req, res) => {
+  const [swRes, freeRes] = await Promise.all([
+    execAsync('swapon --show=NAME,SIZE,USED --bytes --noheadings'),
+    execAsync('free -b')
+  ]);
+  const swaps = [];
+  for (const line of String(swRes.stdout || '').split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t) continue;
+    const cols = t.split(/\s+/);
+    if (cols.length >= 3) {
+      swaps.push({
+        name: cols[0],
+        sizeMb: Math.round((Number(cols[1]) || 0) / 1024 / 1024),
+        usedMb: Math.round((Number(cols[2]) || 0) / 1024 / 1024)
+      });
+    }
+  }
+  let totalMb = 0;
+  let usedMb = 0;
+  const swapLine = String(freeRes.stdout || '').split(/\r?\n/).find((l) => /^Swap:/i.test(l.trim()));
+  if (swapLine) {
+    const cols = swapLine.trim().split(/\s+/);
+    totalMb = Math.round((Number(cols[1]) || 0) / 1024 / 1024);
+    usedMb = Math.round((Number(cols[2]) || 0) / 1024 / 1024);
+  }
+  res.json({
+    active: totalMb > 0 || swaps.length > 0,
+    totalMb,
+    usedMb,
+    swaps,
+    hasSwapfile: fs.existsSync('/swapfile')
+  });
+});
+
+router.post('/swap', async (req, res) => {
+  const { action = 'create', sizeGb = 2 } = req.body || {};
+  if (action === 'remove') {
+    if (!fs.existsSync('/swapfile')) {
+      return res.status(400).json({ error: 'File /swapfile tidak ditemukan.' });
+    }
+    await execAsync('swapoff /swapfile', 30000);
+    await execAsync('rm -f /swapfile', 10000);
+    await execAsync("sed -i '\|/swapfile|d' /etc/fstab", 10000);
+    return res.json({ success: true, message: 'Swapfile berhasil dihapus.' });
+  }
+
+  const gb = Number(sizeGb);
+  if (![1, 2, 4, 8].includes(gb)) {
+    return res.status(400).json({ error: 'Ukuran swap harus 1, 2, 4, atau 8 GB.' });
+  }
+  if (fs.existsSync('/swapfile')) {
+    return res.status(400).json({ error: '/swapfile sudah ada. Hapus swapfile lama terlebih dahulu jika ingin mengubah ukuran.' });
+  }
+
+  const mb = gb * 1024;
+  const createCmd = `fallocate -l ${gb}G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=${mb}`;
+  const r1 = await execAsync(createCmd, 120000);
+  if (!r1.ok) return res.status(500).json({ error: r1.stderr || r1.stdout || 'Gagal membuat /swapfile' });
+
+  const r2 = await execAsync('chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile', 30000);
+  if (!r2.ok) {
+    await execAsync('rm -f /swapfile');
+    return res.status(500).json({ error: r2.stderr || r2.stdout || 'Gagal mengaktifkan swap' });
+  }
+  await execAsync("grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab");
+  res.json({ success: true, message: `Swap ${gb} GB berhasil dibuat dan diaktifkan!` });
+});
+
+router.post('/import', (req, res) => {
+  const payload = req.body || {};
+  if (!payload || typeof payload !== 'object' || (!payload.settings && !payload.env)) {
+    return res.status(400).json({ error: 'Format JSON konfigurasi tidak valid.' });
+  }
+  if (payload.settings && typeof payload.settings === 'object') {
+    const allowedKeys = Object.keys(DEFAULT_SETTINGS);
+    const filtered = {};
+    for (const k of allowedKeys) {
+      if (Object.prototype.hasOwnProperty.call(payload.settings, k)) {
+        filtered[k] = payload.settings[k];
+      }
+    }
+    writePanelSettings({ ...readPanelSettings(), ...filtered });
+  }
+  let restartRequired = false;
+  if (payload.env && typeof payload.env === 'object') {
+    const allowedEnv = [
+      'PORT', 'BIND_HOST', 'TRUST_PROXY', 'DEFAULT_FILE_ROOT',
+      'NGINX_SITES_AVAILABLE', 'NGINX_SITES_ENABLED', 'PMA_DIR',
+      'PMA_DOMAIN', 'DB_HOST', 'DB_PORT', 'DB_SOCKET', 'DB_ROOT_USER'
+    ];
+    const envUpdates = {};
+    for (const k of allowedEnv) {
+      if (Object.prototype.hasOwnProperty.call(payload.env, k) && payload.env[k] !== undefined) {
+        envUpdates[k] = typeof payload.env[k] === 'boolean' ? (payload.env[k] ? 'true' : 'false') : String(payload.env[k]);
+      }
+    }
+    if (Object.keys(envUpdates).length) {
+      updateEnvKeys(envUpdates);
+      restartRequired = true;
+    }
+  }
+  res.json({ success: true, restartRequired, message: 'Konfigurasi panel berhasil diimpor.' });
 });
 
 module.exports = router;

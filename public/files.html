@@ -210,6 +210,11 @@
                   Upload ZIP & Extract
                   <input type="file" id="fm-upload-zip-input" accept=".zip" class="hidden" onchange="uploadFiles(true)">
                 </label>
+                <button type="button" onclick="openTrashView()" class="btn btn-secondary btn-sm inline-flex items-center gap-1.5" title="Lihat Kotak Sampah (Trash)">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+                  <span>Kotak Sampah</span>
+                  <span id="fm-trash-badge" class="badge badge-off !px-1.5 !py-0 !text-[10px]">0</span>
+                </button>
               </div>
               <div id="fm-bulk-bar" class="fm-bulk-bar hidden">
                 <span id="fm-bulk-count" class="text-xs text-[#DDEFE9] font-medium">0 dipilih</span>
@@ -220,7 +225,8 @@
                   <button onclick="zipSelectedItems()" class="btn btn-secondary btn-sm !py-1 !px-2.5 !text-xs">Zip File</button>
                   <button onclick="downloadSelectedZip()" class="btn btn-secondary btn-sm !py-1 !px-2.5 !text-xs">Unduh ZIP</button>
                   <button onclick="openPermModal()" class="btn btn-secondary btn-sm !py-1 !px-2.5 !text-xs">Permission</button>
-                  <button onclick="deleteSelectedItems()" class="btn btn-danger btn-sm !py-1 !px-2.5 !text-xs">Hapus berkas</button>
+                  <button onclick="deleteSelectedItems(false)" class="btn btn-warn btn-sm !py-1 !px-2.5 !text-xs">Pindah ke Trash</button>
+                  <button onclick="deleteSelectedItems(true)" class="btn btn-danger btn-sm !py-1 !px-2.5 !text-xs">Hapus Permanen</button>
                 </div>
               </div>
             </div>
@@ -263,6 +269,16 @@
                   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3DD6B3" stroke-width="1.8"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
                   <div class="text-sm font-medium text-[#EAFBF7]">Lepaskan file atau folder untuk upload</div>
                   <div class="text-xs text-[#8B99A7]">Banyak file akan diproses satu per satu</div>
+                </div>
+              </div>
+              <div id="fm-trash-bar" class="hidden flex items-center justify-between gap-2 mb-2 px-2.5 py-2 rounded-lg bg-[#1A2129] border border-[#2C3845] text-xs">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="badge badge-warn shrink-0">Kotak Sampah</span>
+                  <span class="text-[#8B99A7] truncate">Pulihkan ke lokasi asal atau hapus permanen.</span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" onclick="exitTrashView()" class="btn btn-secondary btn-sm !py-1 !px-2.5 !text-xs">Kembali</button>
+                  <button type="button" onclick="emptyTrashAll()" class="btn btn-danger btn-sm !py-1 !px-2.5 !text-xs">Kosongkan</button>
                 </div>
               </div>
               <div class="space-y-2 flex-1 min-h-0 overflow-y-auto overflow-x-hidden pr-1 file-list-pane" id="fm-list"></div>
@@ -420,6 +436,22 @@
 
       <div class="flex items-center justify-end gap-2 mt-4 pt-3 border-t border-[#26313C]">
         <button type="button" onclick="closePermModal()" class="btn btn-ghost btn-sm">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  
+  <!-- Delete Choice Modal (Trash vs Permanent) -->
+  <div id="fm-delete-modal" class="yp-backdrop" onclick="if(event.target===this) closeDeleteChoiceModal()">
+    <div class="yp-modal !max-w-md" role="dialog" aria-modal="true">
+      <h3 class="yp-modal-title">Hapus Berkas / Folder</h3>
+      <p id="fm-del-desc" class="yp-modal-desc mono break-all"></p>
+      <div class="yp-modal-actions !justify-between flex-wrap gap-2">
+        <button type="button" onclick="closeDeleteChoiceModal()" class="btn btn-ghost btn-sm">Batal</button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="confirmSingleDelete(false)" class="btn btn-warn btn-sm">Pindah ke Trash</button>
+          <button type="button" onclick="confirmSingleDelete(true)" class="btn btn-danger btn-sm">Hapus Permanen</button>
+        </div>
       </div>
     </div>
   </div>

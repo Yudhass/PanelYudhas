@@ -1,6 +1,8 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const { exec } = require('child_process');
+const { getAuditLogPath, logAudit } = require('../lib/auditLog');
 const router = express.Router();
 
 function readLastLines(filePath, maxLines = 200) {
@@ -42,7 +44,8 @@ function discoverLogSources() {
     { id: 'mysql-error', label: 'MariaDB / MySQL Error Log', category: 'Database', path: '/var/log/mysql/error.log' },
     { id: 'mariadb-log', label: 'MariaDB Log', category: 'Database', path: '/var/log/mariadb/mariadb.log' },
     { id: 'syslog', label: 'System Log (syslog)', category: 'Sistem', path: '/var/log/syslog' },
-    { id: 'auth-log', label: 'Auth / SSH Log', category: 'Sistem', path: '/var/log/auth.log' }
+    { id: 'auth-log', label: 'Auth / SSH Log', category: 'Sistem', path: '/var/log/auth.log' },
+    { id: 'yudhapanel-audit', label: 'Audit Log Panel (JSONL)', category: 'Audit', path: getAuditLogPath() }
   ];
 
   // Cari log PHP-FPM yang terpasang
@@ -121,6 +124,89 @@ router.get('/read', (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: `Gagal membaca log: ${err.message}` });
+  }
+});
+
+
+function getDirFilesTotalSize(dirPath, filterFn) {
+  let total = 0;
+  let count = 0;
+  try {
+    if (!fs.existsSync(dirPath)) return { total: 0, count: 0 };
+    for (const name of fs.readdirSync(dirPath)) {
+      if (filterFn && !filterFn(name)) continue;
+      const fp = path.join(dirPath, name);
+      try {
+        const st = fs.statSync(fp);
+        if (st.isFile()) {
+          total += st.size;
+          count++;
+        }
+      } catch {}
+    }
+  } catch {}
+  return { total, count };
+}
+
+router.get('/summary', (req, res) => {
+  const pm2Dir = path.join(process.env.HOME || '/root', '.pm2', 'logs');
+  const nginx = getDirFilesTotalSize('/var/log/nginx', (n) => n.endsWith('.log') || n.includes('.log.'));
+  const pm2 = getDirFilesTotalSize(pm2Dir, (n) => n.endsWith('.log'));
+  res.json({ nginx, pm2, totalBytes: nginx.total + pm2.total });
+});
+
+router.post('/rotate', (req, res) => {
+  const { target = 'all', sourceId = '' } = req.body || {};
+  try {
+    if (target === 'source' && sourceId) {
+      if (sourceId === 'yudhapanel-audit') {
+        return res.status(403).json({ error: 'Audit log tidak dapat dikosongkan dari sini.' });
+      }
+      const sources = discoverLogSources();
+      const src = sources.find((s) => s.id === sourceId);
+      if (!src || !src.exists) return res.status(404).json({ error: 'File log tidak ditemukan.' });
+      fs.truncateSync(src.path, 0);
+      logAudit({ req, action: 'logs:truncate', target: src.path });
+      return res.json({ success: true, message: `Log ${src.label} berhasil dibersihkan.` });
+    }
+
+    const actions = [];
+    if (target === 'nginx' || target === 'all') {
+      const nginxDir = '/var/log/nginx';
+      if (fs.existsSync(nginxDir)) {
+        for (const name of fs.readdirSync(nginxDir)) {
+          if (name.endsWith('.log')) {
+            const fp = path.join(nginxDir, name);
+            try {
+              if (fs.statSync(fp).isFile()) {
+                fs.copyFileSync(fp, fp + '.1');
+                fs.truncateSync(fp, 0);
+              }
+            } catch {}
+          }
+        }
+      }
+      exec('nginx -s reopen', () => {});
+      actions.push('Nginx');
+    }
+
+    if (target === 'pm2' || target === 'all') {
+      exec('pm2 flush', () => {});
+      const pm2Dir = path.join(process.env.HOME || '/root', '.pm2', 'logs');
+      if (fs.existsSync(pm2Dir)) {
+        for (const name of fs.readdirSync(pm2Dir)) {
+          if (name.endsWith('.log')) {
+            try { fs.truncateSync(path.join(pm2Dir, name), 0); } catch {}
+          }
+        }
+      }
+      actions.push('PM2');
+    }
+
+    logAudit({ req, action: 'logs:rotate', target: actions.join('+') || target });
+    res.json({ success: true, message: `Rotasi & pembersihan log (${actions.join(', ')}) selesai.` });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 

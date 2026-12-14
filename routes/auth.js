@@ -1,12 +1,58 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { sendTelegramMessage, sendWebhookMessage } = require('../lib/telegram');
+const { logAudit } = require('../lib/auditLog');
 const router = express.Router();
 
 const authFile = path.join(__dirname, '..', 'config', 'auth.json');
 const settingsFile = path.join(__dirname, '..', 'config', 'panel-settings.json');
 const loginAttempts = new Map();
+let resetOtpState = null; // { code, expiresAt, attempts, sentAt }
+
+const loginHistoryFile = path.join(__dirname, '..', 'config', 'login-history.json');
+
+function recordLoginHistory(req, username) {
+  try {
+    const ip = (req.ip || req.connection?.remoteAddress || 'unknown').replace(/^::ffff:/, '');
+    const ua = String(req.headers['user-agent'] || '').slice(0, 180);
+    let list = [];
+    if (fs.existsSync(loginHistoryFile)) {
+      const parsed = JSON.parse(fs.readFileSync(loginHistoryFile, 'utf8'));
+      if (Array.isArray(parsed)) list = parsed;
+    }
+    const hadHistory = list.length > 0;
+    const knownIp = list.some((entry) => entry && entry.ip === ip);
+    const isNewIp = hadHistory && !knownIp;
+
+    list.unshift({
+      ip,
+      username,
+      userAgent: ua,
+      timestamp: new Date().toISOString(),
+      isNewIp
+    });
+    fs.mkdirSync(path.dirname(loginHistoryFile), { recursive: true });
+    fs.writeFileSync(loginHistoryFile, JSON.stringify(list.slice(0, 50), null, 2));
+
+    if (isNewIp) {
+      const msg = `🔔 <b>Login Panel dari IP Baru</b>\nUser: <code>${username}</code>\nIP: <code>${ip}</code>\nWaktu: ${new Date().toLocaleString('id-ID')}`;
+      sendTelegramMessage(msg).catch(() => {});
+      sendWebhookMessage('Login IP Baru YudhaPanel', `User ${username} login dari IP baru: ${ip}`, 'warn').catch(() => {});
+    }
+  } catch {}
+}
+
+function readPanelCfg() {
+  try {
+    if (fs.existsSync(settingsFile)) {
+      return JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+    }
+  } catch {}
+  return {};
+}
 
 function getRateLimitCfg() {
   try {
@@ -33,10 +79,12 @@ const getAdmin = () => {
 
 router.get('/status', (req, res) => {
   const admin = getAdmin();
+  const cfg = readPanelCfg();
   res.json({
     setupRequired: !admin,
     authenticated: !!(req.session && req.session.authenticated),
-    username: admin ? admin.username : null
+    username: admin ? admin.username : null,
+    telegramResetAvailable: Boolean(cfg.telegramBotToken && cfg.telegramChatId)
   });
 });
 
@@ -53,6 +101,7 @@ router.post('/setup', async (req, res) => {
     if (err) return res.status(500).json({ error: 'Gagal membuat sesi' });
     req.session.authenticated = true;
     req.session.username = username;
+    logAudit({ req, user: username, action: 'auth:login', target: 'panel' });
     res.json({ success: true });
   });
 });
@@ -87,12 +136,78 @@ router.post('/login', async (req, res) => {
     if (err) return res.status(500).json({ error: 'Gagal membuat sesi' });
     req.session.authenticated = true;
     req.session.username = username;
+    recordLoginHistory(req, username);
+    logAudit({ req, user: username, action: 'auth:login', target: 'panel' });
     res.json({ success: true });
   });
 });
 
 router.post('/logout', (req, res) => {
   req.session.destroy(() => res.json({ success: true }));
+});
+
+router.post('/forgot-password', async (req, res) => {
+  const admin = getAdmin();
+  if (!admin) return res.status(400).json({ error: 'Akun admin belum dibuat' });
+  const cfg = readPanelCfg();
+  if (!cfg.telegramBotToken || !cfg.telegramChatId) {
+    return res.status(400).json({ error: 'Bot Telegram belum dikonfigurasi di Pengaturan Panel' });
+  }
+  const now = Date.now();
+  if (resetOtpState && (now - resetOtpState.sentAt) < 60 * 1000) {
+    const waitSec = Math.ceil((60 * 1000 - (now - resetOtpState.sentAt)) / 1000);
+    return res.status(429).json({ error: `Tunggu ${waitSec} detik sebelum meminta kode OTP lagi.` });
+  }
+
+  const code = String(crypto.randomInt(100000, 999999));
+  resetOtpState = {
+    code,
+    expiresAt: now + 10 * 60 * 1000,
+    attempts: 0,
+    sentAt: now
+  };
+
+  const ip = (req.ip || req.connection?.remoteAddress || '').replace(/^::ffff:/, '');
+  const msg = `🔐 <b>Reset Password YudhaPanel</b>\nUser: <code>${admin.username}</code>\nKode OTP: <code>${code}</code>\nBerlaku 10 menit.${ip ? `\nIP Pemohon: <code>${ip}</code>` : ''}`;
+  const tgRes = await sendTelegramMessage(msg);
+  if (!tgRes.ok) {
+    resetOtpState = null;
+    return res.status(500).json({ error: 'Gagal mengirim OTP ke Telegram: ' + (tgRes.error || 'unknown') });
+  }
+  logAudit({ req, user: admin.username, action: 'auth:forgot-password', target: 'telegram-otp' });
+  res.json({ success: true, message: 'Kode OTP reset password telah dikirim ke Telegram admin.' });
+});
+
+router.post('/reset-password', async (req, res) => {
+  const admin = getAdmin();
+  if (!admin) return res.status(400).json({ error: 'Akun admin belum dibuat' });
+  const { code, newPassword } = req.body || {};
+  if (!resetOtpState) {
+    return res.status(400).json({ error: 'Belum ada permintaan reset password aktif' });
+  }
+  if (Date.now() > resetOtpState.expiresAt) {
+    resetOtpState = null;
+    return res.status(400).json({ error: 'Kode OTP sudah kedaluwarsa. Minta kode baru.' });
+  }
+  if (resetOtpState.attempts >= 5) {
+    resetOtpState = null;
+    return res.status(429).json({ error: 'Terlalu banyak percobaan OTP salah. Minta kode baru.' });
+  }
+  if (String(code || '').trim() !== resetOtpState.code) {
+    resetOtpState.attempts += 1;
+    return res.status(400).json({ error: `Kode OTP salah (${resetOtpState.attempts}/5)` });
+  }
+  if (!newPassword || String(newPassword).length < 6) {
+    return res.status(400).json({ error: 'Password baru minimal 6 karakter' });
+  }
+
+  const hash = await bcrypt.hash(String(newPassword), 10);
+  fs.writeFileSync(authFile, JSON.stringify({ username: admin.username, passwordHash: hash }, null, 2));
+  resetOtpState = null;
+  loginAttempts.clear();
+  logAudit({ req, user: admin.username, action: 'auth:reset-password', target: 'admin-password' });
+  await sendTelegramMessage(`✅ Password admin YudhaPanel (<code>${admin.username}</code>) baru saja direset via OTP Telegram.`).catch(() => {});
+  res.json({ success: true, message: 'Password berhasil direset. Silakan login dengan password baru.' });
 });
 
 module.exports = router;

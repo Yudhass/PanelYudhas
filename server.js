@@ -22,6 +22,10 @@ const cronRoutes = require('./routes/cron');
 const logsRoutes = require('./routes/logs');
 const backupRoutes = require('./routes/backup');
 const trafficCollector = require('./lib/trafficCollector');
+const { logAudit } = require('./lib/auditLog');
+const { startHealthMonitor } = require('./lib/telegram');
+const { startBackupScheduler } = require('./lib/backupScheduler');
+const { startUptimeMonitor } = require('./lib/uptimeMonitor');
 
 const crypto = require('crypto');
 const app = express();
@@ -54,7 +58,10 @@ app.use((req, res, next) => {
   }
   next();
 });
-app.use(express.json({ limit: '50mb' }));
+app.use(express.json({
+  limit: '50mb',
+  verify: (req, res, buf) => { req.rawBody = buf; }
+}));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 const sessionParser = session({
@@ -121,6 +128,8 @@ const csrfOriginCheck = (req, res, next) => {
   }
   return next();
 };
+app.post('/api/webhooks/git/:name', pm2Routes.handleGitWebhook);
+
 app.use('/api', csrfOriginCheck);
 
 app.use('/api/auth', authRoutes);
@@ -146,7 +155,7 @@ app.use('/api/cron', requireAuth, cronRoutes);
 app.use('/api/logs', requireAuth, logsRoutes);
 app.use('/api/backup', requireAuth, backupRoutes);
 
-const pageRoutes = ['dashboard', 'monitor', 'files', 'php-projects', 'node-projects', 'nginx', 'mariadb', 'phpmyadmin', 'cloudflare', 'pm2', 'php', 'terminal', 'backup-sc', 'backup-db', 'cron', 'logs', 'settings'];
+const pageRoutes = ['dashboard', 'monitor', 'files', 'php-projects', 'node-projects', 'nginx', 'mariadb', 'phpmyadmin', 'cloudflare', 'pm2', 'php', 'terminal', 'backup-sc', 'backup-db', 'cron', 'logs', 'settings', 'changelog'];
 pageRoutes.forEach((page) => {
   app.get([`/${page}`, `/${page}/*`], requireAuth, (req, res) => {
     res.sendFile(path.join(__dirname, 'public', `${page}.html`));
@@ -238,6 +247,12 @@ wss.on('connection', (ws, req) => {
     env: ptyEnv
   });
 
+  logAudit({
+    user: req.session?.username || 'admin',
+    action: 'terminal:open',
+    target: mode === 'ssh' ? `ssh://${sshUser}@${sshHost}` : startCwd
+  });
+
   ptyProcess.onData((data) => {
     if (ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ type: 'data', data }));
@@ -258,6 +273,11 @@ wss.on('connection', (ws, req) => {
   });
 
   ws.on('close', () => {
+    logAudit({
+      user: req.session?.username || 'admin',
+      action: 'terminal:close',
+      target: mode === 'ssh' ? `ssh://${sshUser}@${sshHost}` : startCwd
+    });
     ptyProcess.kill();
   });
 });
@@ -267,4 +287,7 @@ const BIND_HOST = process.env.BIND_HOST || '0.0.0.0';
 server.listen(PORT, BIND_HOST, () => {
   console.log(`YudhaPanel running on http://${BIND_HOST}:${PORT}`);
   trafficCollector.initTrafficCollector().catch(() => {});
+  startHealthMonitor();
+  startBackupScheduler();
+  startUptimeMonitor();
 });

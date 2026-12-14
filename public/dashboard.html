@@ -314,6 +314,18 @@
               </div>
               <div id="dash-services-list" class="space-y-2"></div>
             </div>
+            <div class="xl:col-span-12 card p-4 sm:p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-base font-semibold text-[#F1F5F8]">Status Uptime Domain</h3>
+                  <p class="text-xs text-[#7E8D9C]">Pantauan HTTP ping berkala tiap 3 menit untuk setiap website Nginx aktif.</p>
+                </div>
+                <button type="button" onclick="checkDashUptimeNow()" class="btn btn-secondary btn-sm">Cek Sekarang</button>
+              </div>
+              <div id="dash-uptime-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+                <div class="text-[#7E8D9C]">Memuat status domain...</div>
+              </div>
+            </div>
           </div>
         </section>
       </main>

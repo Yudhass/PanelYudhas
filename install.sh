@@ -3,15 +3,33 @@ set -e
 
 export DEBIAN_FRONTEND=noninteractive
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PANEL_DIR="/opt/yudha-panel"
-if [ ! -f "$PANEL_DIR/server.js" ] && [ -f "$SCRIPT_DIR/server.js" ]; then
+if [ "$(id -u)" -ne 0 ]; then
+  echo "[error] Script ini harus dijalankan sebagai root (gunakan: curl -fsSL ... | sudo bash)"
+  exit 1
+fi
+
+PANEL_REPO="${PANEL_REPO:-https://github.com/Yudhass/PanelYudhas.git}"
+PANEL_BRANCH="${PANEL_BRANCH:-main}"
+PANEL_DIR="${PANEL_DIR:-/opt/yudha-panel}"
+
+SCRIPT_DIR=""
+if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
+  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+fi
+
+if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/server.js" ]; then
   PANEL_DIR="$SCRIPT_DIR"
 fi
 
+echo "=================================================="
+echo "  YudhaPanel Installer (Ubuntu / Debian)"
+echo "  Repo : $PANEL_REPO ($PANEL_BRANCH)"
+echo "  Dir  : $PANEL_DIR"
+echo "=================================================="
+
 echo "=== [1/6] Update sistem & install paket dasar ==="
 apt-get update -y
-apt-get install -y curl git build-essential python3 ca-certificates gnupg lsb-release unzip nginx mariadb-server
+apt-get install -y curl git build-essential python3 ca-certificates gnupg lsb-release unzip nginx mariadb-server certbot python3-certbot-nginx
 
 echo "=== [2/6] Hapus folder & vhost default Nginx ==="
 rm -f /etc/nginx/sites-enabled/default /etc/nginx/sites-available/default
@@ -109,13 +127,52 @@ if [ ! -f /var/www/phpmyadmin/index.php ]; then
   chown -R www-data:www-data /var/www/phpmyadmin
 fi
 
-echo "=== [6/6] Install dependensi & jalankan YudhaPanel ==="
+echo "=== [6/6] Clone/Update PanelYudhas & jalankan service ==="
+if [ ! -f "$PANEL_DIR/server.js" ]; then
+  rm -rf "$PANEL_DIR"
+  git clone --depth 1 -b "$PANEL_BRANCH" "$PANEL_REPO" "$PANEL_DIR"
+elif [ -d "$PANEL_DIR/.git" ]; then
+  git -C "$PANEL_DIR" fetch origin "$PANEL_BRANCH" || true
+  git -C "$PANEL_DIR" pull --ff-only origin "$PANEL_BRANCH" || true
+fi
+
 cd "$PANEL_DIR"
-npm install
+mkdir -p config
+
+if [ ! -f .env ]; then
+  RAND_SECRET="$(openssl rand -hex 32 2>/dev/null || python3 -c 'import secrets; print(secrets.token_hex(32))')"
+  cat > .env <<EOF
+PORT=8888
+BIND_HOST=0.0.0.0
+TRUST_PROXY=false
+SESSION_SECRET=${RAND_SECRET}
+DEFAULT_FILE_ROOT=/var/www
+NGINX_SITES_AVAILABLE=/etc/nginx/sites-available
+NGINX_SITES_ENABLED=/etc/nginx/sites-enabled
+PMA_DIR=/var/www/phpmyadmin
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_SOCKET=/run/mysqld/mysqld.sock
+DB_ROOT_USER=root
+DB_ROOT_PASS=
+EOF
+fi
+
+npm install --omit=dev || npm install
 
 pm2 delete yudha-panel 2>/dev/null || true
 pm2 start server.js --name yudha-panel
 pm2 save
 pm2 startup systemd -u root --hp /root | bash || true
 
-echo "=== Selesai! YudhaPanel aktif dengan multi-versi PHP & Node.js tanpa folder default ==="
+SERVER_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
+PANEL_PORT="$(grep -E '^PORT=' .env | cut -d= -f2 | tr -d '\r')"
+PANEL_PORT="${PANEL_PORT:-8888}"
+
+echo ""
+echo "=================================================="
+echo "  YudhaPanel berhasil terpasang & aktif!"
+echo "  Akses Panel : http://${SERVER_IP:-<IP-SERVER>}:${PANEL_PORT}"
+echo "  Direktori   : ${PANEL_DIR}"
+echo "  Cek Log     : pm2 logs yudha-panel"
+echo "=================================================="

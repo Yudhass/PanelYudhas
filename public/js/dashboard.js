@@ -348,6 +348,42 @@ async function fetchDashOverview() {
 document.addEventListener('DOMContentLoaded', async () => {
   initDashCharts();
   setDashRange(30);
-  await fetchDashOverview();
+  await Promise.all([fetchDashOverview(), fetchDashUptime()]);
   dashTimer = setInterval(fetchDashOverview, 3000);
+  setInterval(fetchDashUptime, 60000);
 });
+
+async function fetchDashUptime() {
+  const el = document.getElementById('dash-uptime-list');
+  if (!el) return;
+  try {
+    const res = await fetch('/api/monitor/uptime');
+    const data = await res.json();
+    const list = data.domains || [];
+    if (!list.length) {
+      el.innerHTML = '<div class="text-[#7E8D9C] col-span-full">Belum ada domain vhost Nginx aktif yang terdeteksi.</div>';
+      return;
+    }
+    el.innerHTML = list.map((d) => {
+      const dotCls = d.up ? 'bg-[#3DD6B3]' : 'bg-[#F07167]';
+      const statusText = d.up ? `${d.statusCode || 200} (${d.latencyMs}ms)` : (d.error || `HTTP ${d.statusCode || 'ERR'}`);
+      return `<a href="${escapeHtml(d.url)}" target="_blank" rel="noopener noreferrer" class="panel-row !py-2.5 !px-3 no-underline">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full shrink-0 ${dotCls}"></span>
+          <span class="mono text-[#E7EDF2] truncate">${escapeHtml(d.domain)}</span>
+        </div>
+        <span class="mono text-[11px] shrink-0 ${d.up ? 'text-[#7BE3C9]' : 'text-[#F07167]'}">${escapeHtml(statusText)}</span>
+      </a>`;
+    }).join('');
+  } catch {}
+}
+
+async function checkDashUptimeNow() {
+  const el = document.getElementById('dash-uptime-list');
+  if (el) el.innerHTML = '<div class="text-[#9AA8B6] col-span-full">Memeriksa uptime semua domain...</div>';
+  try {
+    await fetch('/api/monitor/uptime/check-now', { method: 'POST' });
+    await fetchDashUptime();
+    if (typeof uiToast === 'function') uiToast('Pengecekan uptime domain selesai', 'success');
+  } catch {}
+}

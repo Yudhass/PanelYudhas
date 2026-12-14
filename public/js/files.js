@@ -43,14 +43,35 @@ function formatSize(bytes) {
   return (i === 0 ? n : n.toFixed(1)) + ' ' + units[i];
 }
 
+let lastNormalDirPath = '/var/www';
+let currentTrashDir = '/var/backups/yudhapanel/.trash';
+let currentTrashItems = [];
+
+function isTrashPath(dirPath) {
+  const clean = String(dirPath || '').trim().replace(/\/+$/, '');
+  return clean === 'trash:' || clean === 'trash://' || clean === currentTrashDir || clean === `${currentTrashDir}/files`;
+}
+
 async function loadFiles(dirPath) {
+  if (isTrashPath(dirPath)) {
+    return loadTrashView();
+  }
+  const trashBar = document.getElementById('fm-trash-bar');
+  if (trashBar) trashBar.classList.add('hidden');
+
   const res = await fetch('/api/files/list?path=' + encodeURIComponent(dirPath));
   const data = await res.json();
   if (data.error) return uiToast(data.error, 'error');
 
+  lastNormalDirPath = data.currentPath;
   document.getElementById('fm-current-path').value = data.currentPath;
   currentParentPath = data.parentPath;
   renderPins(data.currentPath);
+  try {
+    const u = new URL(window.location.href);
+    u.searchParams.set('path', data.currentPath);
+    window.history.replaceState(null, '', u.toString());
+  } catch {}
 
   currentDirItems = Array.isArray(data.items) ? data.items : [];
   applyFileFilterAndSort();
@@ -59,6 +80,11 @@ async function loadFiles(dirPath) {
 function applyFileFilterAndSort() {
   const listEl = document.getElementById('fm-list');
   if (!listEl) return;
+  const curPathVal = document.getElementById('fm-current-path')?.value || '';
+  if (isTrashPath(curPathVal)) {
+    renderTrashItemsInList();
+    return;
+  }
   const query = (document.getElementById('fm-search-input')?.value || '').trim().toLowerCase();
   const sortMode = document.getElementById('fm-sort-select')?.value || 'name-asc';
 
@@ -502,24 +528,27 @@ async function zipSelectedItems() {
   }
 }
 
-async function deleteSelectedItems() {
+async function deleteSelectedItems(permanent = false) {
   const checked = Array.from(document.querySelectorAll('.fm-select-cb:checked'));
   if (!checked.length) return;
 
   const targetPaths = checked.map(cb => cb.dataset.path);
   const hasDir = checked.some(cb => cb.dataset.dir === '1');
-  const msg = hasDir
-    ? `Hapus permanen ${targetPaths.length} item terpilih? Folder yang dipilih beserta seluruh file dan subfolder di dalamnya akan ikut terhapus.`
-    : `Hapus permanen ${targetPaths.length} file terpilih?`;
+  const actionLabel = permanent ? 'Hapus permanen' : 'Pindahkan ke Kotak Sampah';
+  const msg = permanent
+    ? (hasDir
+        ? `Hapus PERMANEN ${targetPaths.length} item terpilih tanpa masuk Trash? Seluruh isi folder akan hilang.`
+        : `Hapus PERMANEN ${targetPaths.length} file terpilih tanpa masuk Trash?`)
+    : `Pindahkan ${targetPaths.length} item terpilih ke Kotak Sampah (Trash)?`;
 
-  if (!(await uiConfirm({ title: 'Hapus Berkas Terpilih', message: msg, confirmText: 'Hapus Berkas', danger: true }))) return;
+  if (!(await uiConfirm({ title: actionLabel, message: msg, confirmText: actionLabel, danger: permanent }))) return;
 
-  showLoading('Menghapus berkas terpilih...');
+  showLoading(permanent ? 'Menghapus permanen...' : 'Memindahkan ke Trash...');
   try {
     const res = await fetch('/api/files/delete', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ targetPaths })
+      body: JSON.stringify({ targetPaths, permanent })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.error) return uiToast(data.error || 'Gagal menghapus berkas', 'error');
@@ -530,8 +559,13 @@ async function deleteSelectedItems() {
       aceEditor.setValue('', -1);
     }
 
-    uiToast(`${data.deletedCount || targetPaths.length} berkas berhasil dihapus`, 'success');
-    await loadFiles(document.getElementById('fm-current-path').value);
+    uiToast(
+      permanent
+        ? `${data.deletedCount || targetPaths.length} berkas dihapus permanen`
+        : `${data.deletedCount || targetPaths.length} berkas dipindahkan ke Trash`,
+      'success'
+    );
+    await Promise.all([loadFiles(document.getElementById('fm-current-path').value), loadTrashCount()]);
   } finally {
     hideLoading();
   }
@@ -543,7 +577,11 @@ function highlightActiveFile() {
   });
 }
 
-function goParentDir() { loadFiles(currentParentPath); }
+function goParentDir() {
+  const cur = document.getElementById('fm-current-path')?.value || '';
+  if (isTrashPath(cur)) return exitTrashView();
+  loadFiles(currentParentPath);
+}
 
 function detectAceMode(fileName) {
   const ext = fileName.split('.').pop().toLowerCase();
@@ -1070,16 +1108,184 @@ async function renameItem(oldPath) {
   loadFiles(document.getElementById('fm-current-path').value);
 }
 
-async function deleteItem(targetPath) {
-  if (!(await uiConfirm({ title: 'Hapus Item', message: 'Hapus permanen ' + targetPath + '?', confirmText: 'Hapus', danger: true }))) return;
-  showLoading('Menghapus item...');
+let pendingDeleteTarget = '';
+
+function deleteItem(targetPath) {
+  pendingDeleteTarget = targetPath;
+  const desc = document.getElementById('fm-del-desc');
+  if (desc) desc.textContent = targetPath;
+  const modal = document.getElementById('fm-delete-modal');
+  if (modal) modal.classList.add('open');
+}
+
+function closeDeleteChoiceModal() {
+  pendingDeleteTarget = '';
+  const modal = document.getElementById('fm-delete-modal');
+  if (modal) modal.classList.remove('open');
+}
+
+async function confirmSingleDelete(permanent) {
+  const targetPath = pendingDeleteTarget;
+  if (!targetPath) return;
+  closeDeleteChoiceModal();
+  showLoading(permanent ? 'Menghapus permanen...' : 'Memindahkan ke Trash...');
   try {
-    await fetch('/api/files/delete', {
-      method: 'DELETE', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ targetPath })
+    const res = await fetch('/api/files/delete', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetPath, permanent })
     });
-    uiToast('Item berhasil dihapus', 'success');
-    await loadFiles(document.getElementById('fm-current-path').value);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error) return uiToast(data.error || 'Gagal menghapus item', 'error');
+
+    if (currentOpenFile && (currentOpenFile === targetPath || currentOpenFile.startsWith(targetPath + '/'))) {
+      currentOpenFile = '';
+      document.getElementById('editor-file-label').textContent = 'Pilih file untuk diedit...';
+      aceEditor.setValue('', -1);
+    }
+
+    uiToast(permanent ? 'Item dihapus permanen' : 'Item dipindahkan ke Kotak Sampah', 'success');
+    await Promise.all([loadFiles(document.getElementById('fm-current-path').value), loadTrashCount()]);
+  } finally {
+    hideLoading();
+  }
+}
+
+async function loadTrashCount() {
+  try {
+    const res = await fetch('/api/files/trash');
+    const data = await res.json().catch(() => ({}));
+    const badge = document.getElementById('fm-trash-badge');
+    if (badge && Array.isArray(data.items)) {
+      badge.textContent = String(data.items.length);
+      badge.className = `badge ${data.items.length ? 'badge-warn' : 'badge-off'} !px-1.5 !py-0 !text-[10px]`;
+    }
+  } catch {}
+}
+
+function openTrashView() {
+  loadTrashView();
+}
+
+function exitTrashView() {
+  loadFiles(lastNormalDirPath || '/var/www');
+}
+
+async function loadTrashView() {
+  const pathInput = document.getElementById('fm-current-path');
+  if (pathInput) pathInput.value = 'trash://';
+  const trashBar = document.getElementById('fm-trash-bar');
+  if (trashBar) trashBar.classList.remove('hidden');
+  try {
+    const u = new URL(window.location.href);
+    u.searchParams.set('path', 'trash://');
+    window.history.replaceState(null, '', u.toString());
+  } catch {}
+
+  const listEl = document.getElementById('fm-list');
+  if (listEl) listEl.innerHTML = '<div class="text-center text-[#7E8D9C] py-6 text-sm">Memuat Kotak Sampah...</div>';
+  try {
+    const res = await fetch('/api/files/trash');
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error) {
+      if (listEl) listEl.innerHTML = `<div class="text-center text-[#F28B83] py-6 text-sm">${escapeHtml(data.error || 'Gagal memuat Kotak Sampah.')}</div>`;
+      return;
+    }
+    if (data.trashDir) currentTrashDir = data.trashDir;
+    currentTrashItems = Array.isArray(data.items) ? data.items : [];
+    const badge = document.getElementById('fm-trash-badge');
+    if (badge) {
+      badge.textContent = String(currentTrashItems.length);
+      badge.className = `badge ${currentTrashItems.length ? 'badge-warn' : 'badge-off'} !px-1.5 !py-0 !text-[10px]`;
+    }
+    renderTrashItemsInList();
+  } catch {
+    if (listEl) listEl.innerHTML = '<div class="text-center text-[#F28B83] py-6 text-sm">Gagal memuat Kotak Sampah.</div>';
+  }
+}
+
+function renderTrashItemsInList() {
+  const listEl = document.getElementById('fm-list');
+  if (!listEl) return;
+  const query = (document.getElementById('fm-search-input')?.value || '').trim().toLowerCase();
+  const items = currentTrashItems.filter(item =>
+    !query || item.name.toLowerCase().includes(query) || (item.originalPath || '').toLowerCase().includes(query)
+  );
+  if (!items.length) {
+    listEl.innerHTML = `<div class="text-sm text-[#7E8D9C] py-8 text-center border border-dashed border-[#2A3440] rounded-lg">${query ? 'Tidak ada item Trash yang cocok.' : 'Kotak Sampah kosong.'}</div>`;
+    return;
+  }
+  listEl.innerHTML = items.map(item => `
+    <div class="panel-row items-center">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="shrink-0 text-[#F2B45C]">${item.isDirectory
+          ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l1.8 2H19.5A1.5 1.5 0 0 1 21 9.5v7a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5v-9Z"/></svg>'
+          : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>'}</span>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-medium text-[#E7EDF2] mono text-[12px] truncate">${escapeHtml(item.name)}</span>
+            <span class="badge ${item.isDirectory ? 'badge-warn' : 'badge-off'} !text-[10px]">${item.isDirectory ? 'Folder' : formatSize(item.size)}</span>
+          </div>
+          <div class="text-[11px] text-[#7E8D9C] mono truncate mt-0.5">Asal: ${escapeHtml(item.originalPath)}</div>
+          <div class="text-[10px] text-[#64748B] mt-0.5">Dihapus: ${formatShortDate(item.deletedAt)}</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="restoreTrashItem('${escapeJs(item.id)}')" class="btn btn-secondary btn-sm !py-1 !px-2.5 !text-xs">Pulihkan</button>
+        <button type="button" onclick="deleteTrashItem('${escapeJs(item.id)}')" class="btn btn-danger btn-sm !py-1 !px-2.5 !text-xs">Hapus Permanen</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function restoreTrashItem(id) {
+  showLoading('Memulihkan item...');
+  try {
+    const res = await fetch('/api/files/trash/restore', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error) return uiToast(data.error || 'Gagal memulihkan item', 'error');
+    uiToast('Item berhasil dipulihkan ke lokasi asal', 'success');
+    await loadTrashView();
+  } finally {
+    hideLoading();
+  }
+}
+
+async function deleteTrashItem(id) {
+  if (!(await uiConfirm({ title: 'Hapus Permanen', message: 'Hapus permanen item ini dari Kotak Sampah?', confirmText: 'Hapus Permanen', danger: true }))) return;
+  showLoading('Menghapus permanen...');
+  try {
+    const res = await fetch('/api/files/trash', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error) return uiToast(data.error || 'Gagal menghapus', 'error');
+    uiToast('Item dihapus permanen', 'success');
+    await loadTrashView();
+  } finally {
+    hideLoading();
+  }
+}
+
+async function emptyTrashAll() {
+  if (!(await uiConfirm({ title: 'Kosongkan Kotak Sampah', message: 'Hapus PERMANEN seluruh isi Kotak Sampah? Tindakan ini tidak dapat dibatalkan.', confirmText: 'Kosongkan Sekarang', danger: true }))) return;
+  showLoading('Mengosongkan Kotak Sampah...');
+  try {
+    const res = await fetch('/api/files/trash', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ emptyAll: true })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error) return uiToast(data.error || 'Gagal mengosongkan Trash', 'error');
+    uiToast('Kotak Sampah dikosongkan', 'success');
+    await loadTrashView();
   } finally {
     hideLoading();
   }
@@ -1298,7 +1504,10 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
-  const initialPath = pathInput ? pathInput.value : '/var/www';
+  const urlPath = new URLSearchParams(window.location.search).get('path');
+  const initialPath = (urlPath && urlPath.trim()) ? urlPath.trim() : (pathInput ? pathInput.value : '/var/www');
+  if (pathInput) pathInput.value = initialPath;
   renderPins(initialPath);
   loadFiles(initialPath);
+  loadTrashCount();
 });

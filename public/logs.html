@@ -165,10 +165,14 @@
         <section class="tab-panel space-y-4">
           <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div class="section-head mb-0">
-              <h2>Log Viewer Terpusat</h2>
-              <p>Pantau log Nginx, PHP-FPM, MariaDB, dan sistem dengan filter kata kunci & live tail.</p>
+              <h2>Log Viewer &amp; Rotasi Log</h2>
+              <p>Pantau log Nginx, PHP-FPM, MariaDB, audit log, serta rotasi/bersihkan log yang membengkak.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <span id="log-usage-badge" class="badge badge-off mono">Nginx: - | PM2: -</span>
+              <button type="button" onclick="rotateLogs('nginx')" class="btn btn-secondary btn-sm">Rotasi Log Nginx</button>
+              <button type="button" onclick="rotateLogs('pm2')" class="btn btn-secondary btn-sm">Bersihkan Log PM2</button>
+              <button type="button" onclick="rotateLogs('all')" class="btn btn-warn btn-sm">Rotasi Semua</button>
               <label class="inline-flex items-center gap-2 text-xs text-[#C7D3DF] bg-[#161C22] border border-[#2A3440] rounded-lg px-3 py-2 cursor-pointer">
                 <input type="checkbox" id="log-auto-refresh" onchange="toggleLogAutoRefresh()" class="accent-[#3DD6B3]">
                 <span>Live Tail (3 dtk)</span>

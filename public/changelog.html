@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Apa yang Baru - YudhaPanel</title>
+  <link rel="icon" type="image/webp" href="/img/logo.webp">
+  <link rel="apple-touch-icon" href="/img/logo.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['DM Sans', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class="min-h-screen">
+  <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+  <div class="flex min-h-screen">
+    <aside class="sidebar w-[280px] bg-[#141A20] border-r border-[#27323D] flex flex-col justify-between shrink-0">
+      <div class="p-4">
+        <div class="flex items-center justify-between gap-3 px-2 py-2 mb-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-lg bg-[#1D2A2A] border border-[#2E4A43] flex items-center justify-center shrink-0 overflow-hidden">
+              <img src="/img/logo.webp" alt="YudhaPanel" class="w-full h-full object-cover">
+            </div>
+            <div class="min-w-0">
+              <h1 class="text-[15px] font-semibold text-[#F1F5F8] leading-tight truncate">YudhaPanel</h1>
+              <p class="text-[11px] text-[#7E8D9C] truncate">Ubuntu Server Control</p>
+            </div>
+          </div>
+          <button onclick="closeSidebar()" class="lg:hidden btn btn-ghost btn-sm !p-1.5" aria-label="Tutup menu">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="group-label">Workspace</div>
+        <nav class="space-y-1">
+          <a href="/dashboard" class="nav-btn"><span>Dashboard</span></a>
+          <a href="/monitor" class="nav-btn"><span>Monitor</span></a>
+          <a href="/files" class="nav-btn"><span>File Manager</span></a>
+        </nav>
+        <div class="group-label">Website</div>
+        <nav class="space-y-1">
+          <a href="/php-projects" class="nav-btn"><span>Projek PHP</span></a>
+          <a href="/node-projects" class="nav-btn"><span>Projek Node.js</span></a>
+        </nav>
+        <div class="group-label">Layanan</div>
+        <nav class="space-y-1">
+          <a href="/nginx" class="nav-btn"><span>Nginx</span></a>
+          <a href="/mariadb" class="nav-btn"><span>MariaDB</span></a>
+          <a href="/phpmyadmin" class="nav-btn"><span>phpMyAdmin</span></a>
+          <a href="/cloudflare" class="nav-btn"><span>Cloudflare Tunnel</span></a>
+        </nav>
+        <div class="group-label">Backup</div>
+        <nav class="space-y-1">
+          <a href="/backup-sc" class="nav-btn"><span>Backup SC</span></a>
+          <a href="/backup-db" class="nav-btn"><span>Backup Database</span></a>
+        </nav>
+        <div class="group-label">Sistem</div>
+        <nav class="space-y-1">
+          <a href="/terminal" class="nav-btn"><span>Terminal & SSH</span></a>
+          <a href="/cron" class="nav-btn"><span>Cron Jobs</span></a>
+          <a href="/logs" class="nav-btn"><span>Log Viewer</span></a>
+          <a href="/settings" class="nav-btn"><span>Pengaturan Panel</span></a>
+          <a href="/changelog" class="nav-btn active"><span>Apa yang Baru</span></a>
+        </nav>
+      </div>
+
+      <div class="p-4 soft-divider space-y-3">
+        <div class="flex items-center gap-2.5 text-xs text-[#9AA8B6]">
+          <span class="w-2 h-2 rounded-full bg-[#3DD6B3]"></span>
+          <span>Panel aktif di port 8888</span>
+        </div>
+        <button onclick="logout()" class="btn btn-ghost w-full justify-center text-xs">Keluar dari sesi</button>
+      </div>
+    </aside>
+
+    <div class="main-wrap flex-1 min-w-0 flex flex-col">
+      <header class="mobile-topbar hidden items-center justify-between px-4 py-3 bg-[#141A20] border-b border-[#27323D] sticky top-0 z-30">
+        <div class="flex items-center gap-3">
+          <button onclick="openSidebar()" class="btn btn-ghost btn-sm !p-2" aria-label="Buka menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <img src="/img/logo.webp" alt="YudhaPanel" class="w-6 h-6 rounded-md object-cover border border-[#2E4A43] shrink-0">
+          <span class="font-semibold text-[15px] text-[#F1F5F8]">YudhaPanel</span>
+        </div>
+        <button onclick="logout()" class="btn btn-ghost btn-sm">Keluar</button>
+      </header>
+
+      <main class="flex-1 content-pad w-full">
+        <section class="tab-panel space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div class="section-head mb-0">
+              <h2>Apa yang Baru</h2>
+              <p>Catatan perubahan versi terbaru YudhaPanel dari <span class="mono text-[#9FE8D6]">CHANGELOG.md</span>.</p>
+            </div>
+            <span id="cl-version-badge" class="badge badge-on mono">v1.2.0</span>
+          </div>
+
+          <div id="cl-content" class="card p-5 sm:p-6 space-y-4 text-sm text-[#C9D5E1] leading-relaxed">
+            Memuat CHANGELOG.md...
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    function renderMarkdownSimple(md) {
+      return String(md || '').split(/\r?\n/).map(line => {
+        const esc = escapeHtml(line);
+        if (line.startsWith('# ')) return `<h3 class="text-xl font-bold text-[#F1F5F8] pb-2 border-b border-[#26313C]">${esc.slice(2)}</h3>`;
+        if (line.startsWith('## ')) return `<h4 class="text-base font-semibold text-[#3DD6B3] pt-3">${esc.slice(3)}</h4>`;
+        if (line.startsWith('### ')) return `<div class="text-xs font-semibold uppercase tracking-wider text-[#8B99A7] pt-2">${esc.slice(4)}</div>`;
+        if (line.startsWith('- ')) {
+          const formatted = esc.slice(2)
+            .replace(/\*\*(.+?)\*\*/g, '<strong class="text-[#F1F5F8]">$1</strong>')
+            .replace(/`([^`]+)`/g, '<code class="mono text-[#9FE8D6] bg-[#0F1419] px-1.5 py-0.5 rounded text-xs">$1</code>');
+          return `<div class="flex items-start gap-2 pl-2"><span class="text-[#3DD6B3] mt-1">&bull;</span><span>${formatted}</span></div>`;
+        }
+        if (!line.trim()) return '<div class="h-1"></div>';
+        return `<p>${esc}</p>`;
+      }).join('');
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      try {
+        const res = await fetch('/api/settings/changelog');
+        const data = await res.json();
+        if (data.version) document.getElementById('cl-version-badge').textContent = 'v' + data.version;
+        document.getElementById('cl-content').innerHTML = renderMarkdownSimple(data.content || 'Belum ada catatan perubahan.');
+      } catch {
+        document.getElementById('cl-content').textContent = 'Gagal membaca CHANGELOG.md.';
+      }
+    });
+  </script>
+</body>
+</html>

@@ -220,6 +220,60 @@
               <div id="bsc-history-list" class="space-y-2 max-h-[520px] overflow-y-auto pr-1"></div>
             </div>
           </div>
+
+          <!-- Scheduled Backup, Retention & Rclone -->
+          <div class="card p-4 sm:p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="text-base font-semibold text-[#F1F5F8]">Backup Terjadwal Otomatis, Retensi &amp; Rclone</h3>
+                <p class="text-xs text-[#7E8D9C] mt-1">Jadwalkan backup otomatis (Source Code &amp; Database), hapus backup lama otomatis, dan opsional kirim ke remote storage via rclone.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button type="button" onclick="testRcloneRemote()" class="btn btn-secondary btn-sm">Cek Rclone</button>
+                <button type="button" onclick="runScheduledBackupNow()" class="btn btn-secondary btn-sm">Jalankan Sekarang</button>
+                <button type="button" onclick="saveBackupSchedule()" class="btn btn-primary btn-sm">Simpan Jadwal</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs">
+              <div class="md:col-span-3 flex items-center">
+                <label class="flex items-center gap-2 text-sm text-[#E7EDF2] cursor-pointer select-none">
+                  <input type="checkbox" id="bs-enabled" class="accent-[#3DD6B3]">
+                  <span>Aktifkan Backup Otomatis</span>
+                </label>
+              </div>
+              <div class="md:col-span-2">
+                <label class="block text-[#8B99A7] mb-1">Interval (Jam)</label>
+                <input id="bs-interval" type="number" min="1" max="720" value="24" class="input-field mono !text-xs">
+              </div>
+              <div class="md:col-span-2">
+                <label class="block text-[#8B99A7] mb-1">Retensi (Simpan Terakhir)</label>
+                <input id="bs-retention" type="number" min="1" max="100" value="7" class="input-field mono !text-xs">
+              </div>
+              <div class="md:col-span-5">
+                <label class="block text-[#8B99A7] mb-1">Remote Rclone (opsional)</label>
+                <input id="bs-rclone" placeholder="gdrive:yudhapanel-backups" class="input-field mono !text-xs">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs items-center">
+              <div class="md:col-span-6">
+                <label class="block text-[#8B99A7] mb-1">Folder Source Code (pisahkan koma)</label>
+                <input id="bs-sc-paths" value="/var/www" class="input-field mono !text-xs">
+              </div>
+              <div class="md:col-span-3 flex items-center gap-4 pt-4">
+                <label class="inline-flex items-center gap-1.5 text-[#C9D5E1] cursor-pointer">
+                  <input type="checkbox" id="bs-include-sc" checked class="accent-[#3DD6B3]">
+                  <span>Backup SC</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 text-[#C9D5E1] cursor-pointer">
+                  <input type="checkbox" id="bs-include-db" checked class="accent-[#3DD6B3]">
+                  <span>Backup Semua DB</span>
+                </label>
+              </div>
+              <div class="md:col-span-3 pt-4 text-[#8B99A7] mono" id="bs-last-status">Status: belum pernah jalan</div>
+            </div>
+          </div>
         </section>
       </main>
     </div>

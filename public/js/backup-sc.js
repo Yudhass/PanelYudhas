@@ -140,3 +140,88 @@ document.addEventListener('DOMContentLoaded', () => {
   onScModeChange();
   refreshBackupSc();
 });
+
+async function loadBackupSchedule() {
+  try {
+    const res = await fetch('/api/backup/schedule');
+    const data = await res.json();
+    const s = data.schedule || {};
+    const en = document.getElementById('bs-enabled');
+    if (en) en.checked = Boolean(s.enabled);
+    const iv = document.getElementById('bs-interval');
+    if (iv) iv.value = s.intervalHours || 24;
+    const ret = document.getElementById('bs-retention');
+    if (ret) ret.value = s.retentionCount || 7;
+    const rc = document.getElementById('bs-rclone');
+    if (rc) rc.value = s.rcloneRemote || '';
+    const sp = document.getElementById('bs-sc-paths');
+    if (sp) sp.value = (s.scPaths || ['/var/www']).join(', ');
+    const isc = document.getElementById('bs-include-sc');
+    if (isc) isc.checked = s.includeSc !== false;
+    const idb = document.getElementById('bs-include-db');
+    if (idb) idb.checked = s.includeDb !== false;
+    const st = document.getElementById('bs-last-status');
+    if (st) {
+      st.textContent = s.lastRunAt
+        ? `Terakhir: ${formatDate(s.lastRunAt)} (${s.lastStatus || '-'})`
+        : 'Status: belum pernah jalan';
+    }
+  } catch {}
+}
+
+async function saveBackupSchedule() {
+  const scPaths = (document.getElementById('bs-sc-paths')?.value || '/var/www')
+    .split(',')
+    .map(x => x.trim())
+    .filter(Boolean);
+  showLoading('Menyimpan jadwal backup...');
+  try {
+    const res = await fetch('/api/backup/schedule', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        enabled: Boolean(document.getElementById('bs-enabled')?.checked),
+        intervalHours: Number(document.getElementById('bs-interval')?.value || 24),
+        retentionCount: Number(document.getElementById('bs-retention')?.value || 7),
+        rcloneRemote: (document.getElementById('bs-rclone')?.value || '').trim(),
+        scPaths,
+        includeSc: Boolean(document.getElementById('bs-include-sc')?.checked),
+        includeDb: Boolean(document.getElementById('bs-include-db')?.checked)
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) return uiToast(data.error || 'Gagal menyimpan jadwal', 'error');
+    uiToast('Jadwal backup & retensi disimpan', 'success');
+    loadBackupSchedule();
+  } finally {
+    hideLoading();
+  }
+}
+
+async function runScheduledBackupNow() {
+  showLoading('Menjalankan backup terjadwal & retensi...');
+  try {
+    const res = await fetch('/api/backup/schedule/run-now', { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok || data.error) return uiToast(data.error || 'Backup terjadwal gagal', 'error');
+    uiToast(`Backup selesai: ${data.message || 'sukses'}`, 'success');
+    await Promise.all([loadScHistory(), loadBackupSchedule()]);
+  } finally {
+    hideLoading();
+  }
+}
+
+async function testRcloneRemote() {
+  showLoading('Memeriksa rclone...');
+  try {
+    const res = await fetch('/api/backup/rclone-test', { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok || data.error) return uiToast(data.error || 'rclone tidak tersedia', 'error');
+    const list = (data.remotes || []).length ? data.remotes.join(', ') : '(belum ada remote dikonfigurasi)';
+    await uiAlert(`Remote rclone terdeteksi:\n${list}`, 'Status Rclone');
+  } finally {
+    hideLoading();
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadBackupSchedule);

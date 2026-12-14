@@ -348,3 +348,72 @@ body {
   from { opacity: 0; transform: translateY(-6px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* Command Palette (Ctrl+K) */
+.yp-cmdk-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(8, 12, 16, 0.72);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 10vh 16px 16px;
+}
+.yp-cmdk-backdrop.open {
+  display: flex;
+}
+.yp-cmdk-box {
+  width: 100%;
+  max-width: 580px;
+  background: #141A20;
+  border: 1px solid #2B3744;
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+.yp-cmdk-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid #242F3A;
+}
+.yp-cmdk-input {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: #F1F5F8;
+  font-size: 14px;
+}
+.yp-cmdk-list {
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 6px;
+}
+.yp-cmdk-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: #C9D5E1;
+  font-size: 13px;
+}
+.yp-cmdk-item:hover,
+.yp-cmdk-item.active {
+  background: rgba(61, 214, 179, 0.14);
+  color: #EAFBF7;
+}
+.yp-cmdk-tag {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #1C252E;
+  color: #8B99A7;
+  border: 1px solid #2A3440;
+}

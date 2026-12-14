@@ -585,3 +585,33 @@ document.addEventListener('DOMContentLoaded', async () => {
   await fetchMonitorData();
   updateMonitorInterval();
 });
+
+async function scanTopDiskFolders() {
+  const el = document.getElementById('mon-disk-top-list');
+  if (!el) return;
+  el.innerHTML = '<div class="text-[#9AA8B6] py-2">Memindai direktori server (du)...</div>';
+  try {
+    const res = await fetch('/api/monitor/disk-top');
+    const data = await res.json();
+    const list = data.folders || [];
+    if (!list.length) {
+      el.innerHTML = '<div class="text-[#7E8D9C] py-2">Tidak ada data folder ditemukan.</div>';
+      return;
+    }
+    const maxSize = Math.max(...list.map(x => x.size || 0), 1);
+    el.innerHTML = list.map((item, idx) => {
+      const pct = Math.max(4, Math.round(((item.size || 0) / maxSize) * 100));
+      return `<div class="panel-row !py-2 !px-3 flex-col items-stretch gap-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="mono text-[#E7EDF2] truncate">${idx + 1}. ${escapeHtml(item.path)}</span>
+          <span class="mono font-semibold text-[#F2B45C] shrink-0">${fmtBytes(item.size)}</span>
+        </div>
+        <div class="w-full h-1.5 bg-[#1B242D] rounded-full overflow-hidden">
+          <div class="h-full bg-[#3DD6B3] rounded-full" style="width:${pct}%"></div>
+        </div>
+      </div>`;
+    }).join('');
+  } catch {
+    el.innerHTML = '<div class="text-[#F07167] py-2">Gagal memindai disk.</div>';
+  }
+}
