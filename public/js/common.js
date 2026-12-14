@@ -228,7 +228,7 @@ async function applyPanelRuntimeSettings() {
           verRow.id = 'sidebar-version-row';
           verRow.href = '/changelog';
           verRow.className = 'flex items-center justify-between text-[11px] text-[#7BE3C9] hover:text-[#9FE8D6] transition px-0.5';
-          verRow.innerHTML = `<span class="mono">v${escapeHtml(meta.version || '1.2.0')}</span><span class="underline decoration-dotted">Apa yang baru</span>`;
+          verRow.innerHTML = `<span class="mono">v${escapeHtml(meta.version || '1.11.0')}</span><span class="underline decoration-dotted">Apa yang baru</span>`;
           footer.insertBefore(verRow, sp.parentElement.nextSibling);
         }
       }

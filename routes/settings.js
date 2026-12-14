@@ -136,7 +136,7 @@ function getAdminInfo() {
 }
 
 function getRuntimeInfo() {
-  let version = '1.1.0';
+  let version = '1.11.0';
   try {
     const pkg = JSON.parse(fs.readFileSync(PKG_FILE, 'utf8'));
     if (pkg && pkg.version) version = pkg.version;
@@ -159,7 +159,7 @@ function getPanelVersion() {
     const pkg = JSON.parse(fs.readFileSync(PKG_FILE, 'utf8'));
     if (pkg && pkg.version) return pkg.version;
   } catch {}
-  return '1.2.0';
+  return '1.11.0';
 }
 
 function getPublicMeta() {

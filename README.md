@@ -44,7 +44,7 @@ sudo bash install.sh
 
 ---
 
-## Fitur Utama (v1.2.0)
+## Fitur Utama (v1.11.0)
 
 ### Workspace & Monitoring
 - **Dashboard & Monitor Real-Time**: Grafik CPU, RAM, Swap, Disk, Network I/O, trafik harian per projek (Nginx access log), serta **Status Uptime Domain** (indikator hijau/merah tiap beberapa menit).
