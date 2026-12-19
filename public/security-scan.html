@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scanner Malware - YudhaPanel</title>
+  <link rel="icon" type="image/webp" href="/img/logo.webp">
+  <link rel="apple-touch-icon" href="/img/logo.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['DM Sans', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            ink: '#101418',
+            panel: '#161C22',
+            panel2: '#1C242C',
+            line: '#2A3440',
+            mist: '#E7EDF2',
+            muted: '#8B99A7',
+            accent: '#3DD6B3',
+            accentDim: '#1E6B5A',
+            danger: '#F07167',
+            warn: '#F2B45C',
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <link rel="stylesheet" href="/css/php.css">
+  <link rel="stylesheet" href="/css/php.css">
+</head>
+<body class="min-h-screen">
+  <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+  <div class="flex min-h-screen">
+    <!-- Sidebar -->
+    <aside class="sidebar w-[280px] bg-[#141A20] border-r border-[#27323D] flex flex-col justify-between shrink-0">
+      <div class="p-4">
+        <div class="flex items-center justify-between gap-3 px-2 py-2 mb-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-lg bg-[#1D2A2A] border border-[#2E4A43] flex items-center justify-center shrink-0 overflow-hidden">
+          <img src="/img/logo.webp" alt="YudhaPanel" class="w-full h-full object-cover">
+        </div>
+            <div class="min-w-0">
+              <h1 class="text-[15px] font-semibold text-[#F1F5F8] leading-tight truncate">YudhaPanel</h1>
+              <p class="text-[11px] text-[#7E8D9C] truncate">Ubuntu Server Control</p>
+            </div>
+          </div>
+          <button onclick="closeSidebar()" class="lg:hidden btn btn-ghost btn-sm !p-1.5" aria-label="Tutup menu">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="group-label">Workspace</div>
+        <nav class="space-y-1">
+          <a href="/dashboard" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>
+            <span>Dashboard</span>
+          </a>
+          <a href="/monitor" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+            <span>Monitor</span>
+          </a>
+          <a href="/files" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l1.8 2H19.5A1.5 1.5 0 0 1 21 9.5v7a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5v-9Z"/></svg>
+            <span>File Manager</span>
+          </a>
+        </nav>
+
+        <div class="group-label">Website</div>
+        <nav class="space-y-1">
+          <a href="/php-projects" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M8 14l2 2-2 2M13 17h3"/></svg>
+            <span>Projek PHP</span>
+          </a>
+          <a href="/node-projects" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="2.5"/><circle cx="16" cy="16" r="2.5"/><path d="M10.5 8h2A3.5 3.5 0 0 1 16 11.5v2M13.5 16h-2A3.5 3.5 0 0 1 8 12.5v-2"/></svg>
+            <span>Projek Node.js</span>
+          </a>
+          <a href="/python-projects" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3c-2.8 0-4 1.2-4 3.2v2.3h4.5v1H6.5C4.5 9.5 3 11 3 13.5s1.2 4 3.2 4H8v-2.2c0-1.9 1.4-3.3 3.3-3.3h4.4c1.5 0 2.8-1.2 2.8-2.8V6.2C18.5 4.2 16.5 3 12 3Z"/><path d="M12 21c2.8 0 4-1.2 4-3.2v-2.3h-4.5v-1h6c2 0 3.5-1.5 3.5-4s-1.2-4-3.2-4H16v2.2c0 1.9-1.4 3.3-3.3 3.3H8.3C6.8 12 5.5 13.2 5.5 14.8v3c0 2 2 3.2 6.5 3.2Z"/><circle cx="9.8" cy="6.2" r=".7" fill="currentColor"/><circle cx="14.2" cy="17.8" r=".7" fill="currentColor"/></svg>
+            <span>Projek Python</span>
+          </a>
+        </nav>
+
+        <div class="group-label">Layanan</div>
+        <nav class="space-y-1">
+          <a href="/nginx" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3 4.5 7.2v9.6L12 21l7.5-4.2V7.2L12 3Z"/><path d="M12 8v8M8.5 10.2 12 8l3.5 2.2"/></svg>
+            <span>Nginx</span>
+          </a>
+          <a href="/mariadb" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="12" cy="6" rx="6.5" ry="2.5"/><path d="M5.5 6v6c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5V6"/><path d="M5.5 12v6c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-6"/></svg>
+            <span>MariaDB</span>
+          </a>
+          <a href="/phpmyadmin" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6.5h16v9H4z"/><path d="M8 18.5h8M9 9.5h2.5v3H9zM13 9.5h2v3h-2z"/></svg>
+            <span>phpMyAdmin</span>
+          </a>
+          <a href="/cloudflare" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6.5 19h11a4 4 0 0 0 .8-7.92A5.5 5.5 0 0 0 7.7 9.6 3.5 3.5 0 0 0 6.5 19Z"/></svg>
+            <span>Cloudflare Tunnel</span>
+          </a>
+        </nav>
+
+        <div class="group-label">Backup</div>
+        <nav class="space-y-1">
+          <a href="/backup-sc" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></svg>
+            <span>Backup SC</span>
+          </a>
+          <a href="/backup-db" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="12" cy="5.5" rx="6.5" ry="2.5"/><path d="M5.5 5.5v7c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-7"/><path d="M12 15v6m0 0-3-3m3 3 3-3"/></svg>
+            <span>Backup Database</span>
+          </a>
+        </nav>
+
+        <div class="group-label">Runtime</div>
+        <nav class="space-y-1">
+          <a href="/pm2" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2.5 20 7v10l-8 4.5L4 17V7l8-4.5Z"/><path d="M9.5 15V9l5 6V9"/></svg>
+            <span>Node.js Manager</span>
+          </a>
+          <a href="/php" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="12" cy="12" rx="9" ry="5.5"/><path d="M7.5 14v-4h2a1.5 1.5 0 0 1 0 3h-2M12 10v4m0-2h2v2M16 14v-4h2a1.5 1.5 0 0 1 0 3h-2"/></svg>
+            <span>PHP Manager</span>
+          </a>
+          <a href="/python" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3c-2.8 0-4 1.2-4 3.2v2.3h4.5v1H6.5C4.5 9.5 3 11 3 13.5s1.2 4 3.2 4H8v-2.2c0-1.9 1.4-3.3 3.3-3.3h4.4c1.5 0 2.8-1.2 2.8-2.8V6.2C18.5 4.2 16.5 3 12 3Z"/><path d="M12 21c2.8 0 4-1.2 4-3.2v-2.3h-4.5v-1h6c2 0 3.5-1.5 3.5-4s-1.2-4-3.2-4H16v2.2c0 1.9-1.4 3.3-3.3 3.3H8.3C6.8 12 5.5 13.2 5.5 14.8v3c0 2 2 3.2 6.5 3.2Z"/></svg>
+            <span>Python Manager</span>
+          </a>
+        </nav>
+
+        <div class="group-label">Sistem</div>
+        <nav class="space-y-1">
+          <a href="/terminal" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4.5 6.5 9 11l-4.5 4.5M11 16.5h8.5"/><rect x="3" y="4" width="18" height="16" rx="2.5"/></svg>
+            <span>Terminal & SSH</span>
+          </a>
+          <a href="/cron" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 3h6"/></svg>
+            <span>Cron Jobs</span>
+          </a>
+          <a href="/logs" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2"/></svg>
+            <span>Log Viewer</span>
+          </a>
+          <a href="/security-scan" class="nav-btn active">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3 4.5 6.5v5.8c0 4.5 3.1 8.4 7.5 9.7 4.4-1.3 7.5-5.2 7.5-9.7V6.5L12 3Z"/><path d="M9.5 12l1.8 1.8 3.7-3.8"/></svg>
+            <span>Scanner Malware</span>
+          </a>
+          <a href="/settings" class="nav-btn">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+            <span>Pengaturan Panel</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-4 soft-divider space-y-3">
+        <div class="flex items-center gap-2.5 text-xs text-[#9AA8B6]">
+          <span class="w-2 h-2 rounded-full bg-[#3DD6B3]"></span>
+          <span>Panel aktif di port 8888</span>
+        </div>
+        <button onclick="logout()" class="btn btn-ghost w-full justify-center text-xs">Keluar dari sesi</button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main-wrap flex-1 min-w-0 flex flex-col">
+      <!-- Mobile Topbar -->
+      <header class="mobile-topbar hidden items-center justify-between px-4 py-3 bg-[#141A20] border-b border-[#27323D] sticky top-0 z-30">
+        <div class="flex items-center gap-3">
+          <button onclick="openSidebar()" class="btn btn-ghost btn-sm !p-2" aria-label="Buka menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <img src="/img/logo.webp" alt="YudhaPanel" class="w-6 h-6 rounded-md object-cover border border-[#2E4A43] shrink-0">
+          <span class="font-semibold text-[15px] text-[#F1F5F8]">YudhaPanel</span>
+        </div>
+        <button onclick="logout()" class="btn btn-ghost btn-sm">Keluar</button>
+      </header>
+
+      <main class="flex-1 content-pad w-full">
+        <section id="tab-security-scan" class="tab-panel space-y-5">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div class="section-head mb-0">
+              <h2>Scanner Malware &amp; Backdoor</h2>
+              <p>Pindai semua source code (PHP, Node.js, Python, Bash, .htaccess, SVG) untuk mendeteksi webshell, backdoor, reverse shell, crypto miner, dan izin file berbahaya.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="loadQuarantine(); loadScanHistory();" class="btn btn-ghost btn-sm">Refresh</button>
+            </div>
+          </div>
+
+          <!-- KPI Summary -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="card p-4">
+              <div class="text-xs text-[#8B99A7]">Status Keamanan</div>
+              <div id="sec-kpi-status" class="text-lg font-semibold text-[#8B99A7] mt-1">Belum Discan</div>
+            </div>
+            <div class="card p-4">
+              <div class="text-xs text-[#8B99A7]">Total File Discan</div>
+              <div id="sec-kpi-files" class="text-lg font-semibold text-[#F1F5F8] mono mt-1">0</div>
+            </div>
+            <div class="card p-4">
+              <div class="text-xs text-[#8B99A7]">Critical / High</div>
+              <div id="sec-kpi-crit" class="text-lg font-semibold text-[#F07167] mono mt-1">0 / 0</div>
+            </div>
+            <div class="card p-4">
+              <div class="text-xs text-[#8B99A7]">File Karantina</div>
+              <div id="sec-kpi-quar" class="text-lg font-semibold text-[#F2B45C] mono mt-1">0</div>
+            </div>
+          </div>
+
+          <!-- Scan Launcher -->
+          <div class="card p-4 sm:p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-semibold text-[#F1F5F8]">Konfigurasi Pemindaian</h3>
+                <p class="text-xs text-[#7E8D9C] mt-0.5">Pisahkan dengan koma jika ingin memindai lebih dari satu folder sekaligus.</p>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="setTargetPreset('/var/www')" class="btn btn-ghost btn-sm !py-1 !px-2 !text-[11px]">/var/www</button>
+                <button type="button" onclick="setTargetPreset('/var/www,/opt')" class="btn btn-ghost btn-sm !py-1 !px-2 !text-[11px]">/var/www + /opt</button>
+                <button type="button" onclick="setTargetPreset('/tmp,/var/tmp,/dev/shm')" class="btn btn-ghost btn-sm !py-1 !px-2 !text-[11px]">Folder /tmp</button>
+              </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="sec-target" value="/var/www" placeholder="/var/www" class="input-field mono text-xs flex-1 min-w-0">
+              <button type="button" onclick="openSecFolderModal()" class="btn btn-secondary btn-sm shrink-0">Pilih Folder</button>
+              <button type="button" id="sec-start-btn" onclick="startSecurityScan()" class="btn btn-primary btn-sm shrink-0">Mulai Scan Keamanan</button>
+            </div>
+
+            <div class="flex flex-wrap gap-x-5 gap-y-2 text-xs text-[#C9D5E1]">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="sec-skip-deps" type="checkbox" checked class="accent-[#3DD6B3]">
+                <span>Lewati <span class="mono text-[#9FE8D6]">node_modules</span>, <span class="mono text-[#9FE8D6]">vendor</span>, &amp; <span class="mono text-[#9FE8D6]">.venv</span> (lebih cepat)</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="sec-check-perms" type="checkbox" checked class="accent-[#3DD6B3]">
+                <span>Periksa izin file berbahaya (<span class="mono">.env</span> terbuka / <span class="mono">chmod 777</span>)</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="sec-include-tmp" type="checkbox" checked class="accent-[#3DD6B3]">
+                <span>Ikut scan <span class="mono text-[#9FE8D6]">/tmp</span> &amp; <span class="mono text-[#9FE8D6]">/dev/shm</span> (deteksi dropper)</span>
+              </label>
+            </div>
+
+            <div id="sec-progress-wrap" class="hidden space-y-1.5 pt-1">
+              <div class="flex items-center justify-between text-xs gap-2">
+                <span id="sec-progress-text" class="text-[#7BE3C9] font-medium">Memulai...</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-[#0F1419] border border-[#26313C] overflow-hidden">
+                <div id="sec-progress-bar" class="h-full bg-[#3DD6B3] transition-all duration-150" style="width:0%"></div>
+              </div>
+              <div id="sec-progress-file" class="mono text-[11px] text-[#718192] truncate"></div>
+            </div>
+          </div>
+
+          <!-- Tabs -->
+          <div class="flex flex-wrap items-center gap-2 border-b border-[#27323D] pb-3">
+            <button type="button" data-tab="results" onclick="setScanTab('results')" class="sec-tab-btn btn btn-primary btn-sm">Hasil Scan</button>
+            <button type="button" data-tab="quarantine" onclick="setScanTab('quarantine')" class="sec-tab-btn btn btn-secondary btn-sm">Karantina</button>
+            <button type="button" data-tab="history" onclick="setScanTab('history')" class="sec-tab-btn btn btn-secondary btn-sm">Riwayat Scan</button>
+          </div>
+
+          <!-- Tab: Results -->
+          <div id="sec-tab-results" class="sec-tab-panel space-y-4">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-sev="all" onclick="setSeverityFilter('all')" class="sec-sev-btn btn btn-primary btn-sm !py-1 !px-2.5 !text-xs">Semua</button>
+                <button type="button" data-sev="critical" onclick="setSeverityFilter('critical')" class="sec-sev-btn btn btn-ghost btn-sm !py-1 !px-2.5 !text-xs">Critical</button>
+                <button type="button" data-sev="high" onclick="setSeverityFilter('high')" class="sec-sev-btn btn btn-ghost btn-sm !py-1 !px-2.5 !text-xs">High</button>
+                <button type="button" data-sev="medium" onclick="setSeverityFilter('medium')" class="sec-sev-btn btn btn-ghost btn-sm !py-1 !px-2.5 !text-xs">Medium</button>
+              </div>
+              <input id="sec-search-input" oninput="renderFindings()" placeholder="Cari file / jenis ancaman..." class="input-field text-xs md:w-72 !py-1.5">
+            </div>
+            <div id="sec-results-meta" class="text-xs text-[#8B99A7]"></div>
+            <div id="sec-findings-list" class="space-y-3"></div>
+          </div>
+
+          <!-- Tab: Quarantine -->
+          <div id="sec-tab-quarantine" class="sec-tab-panel hidden space-y-3">
+            <div class="card p-4 sm:p-5 space-y-3">
+              <div>
+                <h3 class="text-base font-semibold text-[#F1F5F8]">Ruang Karantina</h3>
+                <p class="text-xs text-[#7E8D9C] mt-0.5">File di karantina diubah ke izin <span class="mono">chmod 000</span> sehingga tidak bisa dieksekusi oleh server. Anda bisa memulihkannya jika ternyata aman (false positive).</p>
+              </div>
+              <div id="sec-quarantine-list" class="space-y-2"></div>
+            </div>
+          </div>
+
+          <!-- Tab: History -->
+          <div id="sec-tab-history" class="sec-tab-panel hidden space-y-3">
+            <div class="card p-4 sm:p-5 space-y-3">
+              <h3 class="text-base font-semibold text-[#F1F5F8]">Riwayat Pemindaian (20 Terakhir)</h3>
+              <div id="sec-history-list" class="space-y-2"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal Preview Kode -->
+  <div id="sec-preview-modal" class="php-tree-backdrop" onclick="if (event.target === this) closeSecPreviewModal()">
+    <div class="php-tree-modal !max-w-3xl space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h3 class="text-base font-semibold text-[#F1F5F8]">Inspeksi Cuplikan Kode</h3>
+          <div id="sec-preview-path" class="mono text-[11px] text-[#7BE3C9] truncate mt-0.5"></div>
+        </div>
+        <button type="button" onclick="closeSecPreviewModal()" class="btn btn-ghost btn-sm !p-1.5" aria-label="Tutup">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="sec-preview-body" class="bg-[#0B0F13] border border-[#26313C] rounded-lg py-2 max-h-[60vh] overflow-auto text-[11px] mono"></div>
+    </div>
+  </div>
+
+  <!-- Modal Pilih Folder -->
+  <div id="sec-folder-modal" class="php-tree-backdrop" onclick="if (event.target === this) closeSecFolderModal()">
+    <div class="php-tree-modal space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-base font-semibold text-[#F1F5F8]">Pilih Folder Target Scan</h3>
+        <button type="button" onclick="closeSecFolderModal()" class="btn btn-ghost btn-sm !p-1.5" aria-label="Tutup">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="sec-tree-body" class="max-h-80 overflow-auto space-y-0.5 bg-[#0F1419] border border-[#2A3440] rounded-lg p-2"></div>
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+        <div class="text-xs text-[#8B99A7] truncate">Terpilih: <span id="sec-tree-selected" class="mono text-[#3DD6B3]">/var/www</span></div>
+        <div class="flex gap-2 shrink-0">
+          <button type="button" onclick="closeSecFolderModal()" class="btn btn-ghost btn-sm">Batal</button>
+          <button type="button" onclick="applySecFolderSelection()" class="btn btn-primary btn-sm">Gunakan Folder</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/security-scan.js"></script>
+</body>
+</html>

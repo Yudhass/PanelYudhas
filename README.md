@@ -1,6 +1,6 @@
 # YudhaPanel
 
-Panel kontrol server Ubuntu/Debian berbasis **Node.js (Express + WebSocket)** yang ringan, modern, dan self-hosted untuk mengelola website PHP & Node.js, Nginx, SSL, MariaDB, File Manager, Terminal SSH, Backup Terjadwal, Cloudflare Tunnel, serta Monitoring Server dalam satu antarmuka.
+Panel kontrol server Ubuntu/Debian berbasis **Node.js (Express + WebSocket)** yang ringan, modern, dan self-hosted untuk mengelola website PHP, Node.js & Python, Nginx, SSL, MariaDB, File Manager, Terminal SSH, Backup Terjadwal, Cloudflare Tunnel, Cloudflare Turnstile, Scanner Malware, serta Monitoring Server dalam satu antarmuka.
 
 ---
 
@@ -95,7 +95,7 @@ sudo bash install.sh
 
 ---
 
-## Fitur Utama (v1.11.0)
+## Fitur Utama (v1.12.0)
 
 ### Workspace & Monitoring
 - **Dashboard & Monitor Real-Time**: Grafik CPU, RAM, Swap, Disk, Network I/O, trafik harian per projek (Nginx access log), serta **Status Uptime Domain** berkala.
@@ -113,6 +113,12 @@ sudo bash install.sh
   - Menjalankan entry file, script `package.json` (`npm run ...`), atau custom command.
   - Pengaturan versi Node.js per aplikasi, batas memori auto-restart (`max_memory_restart`), live log SSE, dan **Catatan Projek**.
   - **Deploy dari Git**: Tombol **Pull & Restart** (`git pull`, `npm install`, `pm2 restart`) serta **GitHub Webhook** auto-deploy.
+- **Projek Python (PM2)**:
+  - Menjalankan script Python biasa, bot, maupun framework apa pun (FastAPI, Django, Flask, Streamlit, Gradio, atau custom command seperti `uvicorn`, `gunicorn`, `daphne`, `celery`).
+  - Deteksi otomatis entry file/framework, pembuatan `.venv`, instalasi `requirements.txt` streaming (SSE), editor `.env`, manajemen paket `pip`, dan live log stdout/stderr.
+- **Python Manager**:
+  - Installer runtime Python versi stabil (**3.10.22** – **3.15.3**) via **`uv`** (prebuilt cepat, default), **`apt`** (deadsnakes), atau **`pyenv`** (source).
+  - Pengaturan CLI default, uninstall runtime terkelola, serta manajemen paket `pip` global.
 - **Nginx & SSL**:
   - **Wizard Buat Website**: Buat folder, vhost Nginx, database MariaDB opsional, dan SSL dalam satu form.
   - **Template Vhost**: Preset siap pakai untuk Laravel, WordPress, SPA Statis, dan Reverse Proxy Node.js (gzip, cache aset, security headers).
@@ -177,6 +183,9 @@ File konfigurasi berada di `/opt/yudha-panel/.env` (juga dapat diedit langsung m
 | `DEFAULT_FILE_ROOT` | `/var/www` | Direktori awal File Manager |
 | `NGINX_SITES_AVAILABLE` | `/etc/nginx/sites-available` | Direktori konfigurasi vhost Nginx |
 | `NGINX_SITES_ENABLED` | `/etc/nginx/sites-enabled` | Direktori vhost Nginx aktif |
+| `TURNSTILE_ENABLED` | `false` | Aktifkan verifikasi Cloudflare Turnstile di halaman login (`true`/`false`) |
+| `TURNSTILE_SITE_KEY` | *(kosong)* | Site Key publik widget Cloudflare Turnstile |
+| `TURNSTILE_SECRET_KEY` | *(kosong)* | Secret Key privat widget Cloudflare Turnstile |
 | `PMA_DIR` | `/var/www/phpmyadmin` | Direktori instalasi phpMyAdmin |
 | `DB_HOST` / `DB_PORT` | `127.0.0.1` / `3306` | Host & port MariaDB |
 | `DB_SOCKET` | `/run/mysqld/mysqld.sock` | Socket lokal MariaDB |

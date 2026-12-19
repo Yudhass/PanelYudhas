@@ -228,7 +228,7 @@ async function applyPanelRuntimeSettings() {
           verRow.id = 'sidebar-version-row';
           verRow.href = '/changelog';
           verRow.className = 'flex items-center justify-between text-[11px] text-[#7BE3C9] hover:text-[#9FE8D6] transition px-0.5';
-          verRow.innerHTML = `<span class="mono">v${escapeHtml(meta.version || '1.11.0')}</span><span class="underline decoration-dotted">Apa yang baru</span>`;
+          verRow.innerHTML = `<span class="mono">v${escapeHtml(meta.version || '1.12.0')}</span><span class="underline decoration-dotted">Apa yang baru</span>`;
           footer.insertBefore(verRow, sp.parentElement.nextSibling);
         }
       }
@@ -262,6 +262,7 @@ const YP_STATIC_CMDK = [
   { group: 'Halaman', label: 'Terminal & SSH', keywords: 'bash shell console', url: '/terminal' },
   { group: 'Halaman', label: 'Cron Jobs', keywords: 'jadwal cron', url: '/cron' },
   { group: 'Halaman', label: 'Log Viewer & Audit Log', keywords: 'error syslog audit jsonl', url: '/logs' },
+  { group: 'Halaman', label: 'Scanner Malware & Backdoor', keywords: 'malware backdoor webshell antivirus scan keamanan', url: '/security-scan' },
   { group: 'Halaman', label: 'Pengaturan Panel & Telegram', keywords: 'settings bot telegram alert', url: '/settings' },
   { group: 'Halaman', label: 'Apa yang baru (Changelog)', keywords: 'changelog versi update baru', url: '/changelog' },
   { group: 'Aksi Cepat', label: 'Wizard Buat Website Baru', keywords: 'wizard domain ssl database', url: '/nginx?wizard=1' }

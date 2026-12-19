@@ -1,5 +1,15 @@
 # Changelog YudhaPanel
 
+## v1.12.0 (2026-12-19)
+### Layanan Python, Cloudflare Turnstile & Scanner Malware
+- **Projek Python (`/python-projects`)**: Layanan baru untuk menjalankan aplikasi Python apa pun via PM2—mulai dari script Python biasa, bot, hingga framework seperti **FastAPI**, **Django**, **Flask**, **Streamlit**, **Gradio**, atau **custom command** (`uvicorn`, `gunicorn`, `daphne`, `celery`, dll.). Lengkap dengan deteksi otomatis entry file & framework, pembuatan `.venv`, instalasi `requirements.txt` streaming (SSE), editor `.env`, manajemen paket `pip` per project, serta live log stdout/stderr dengan sanitasi environment variable panel.
+- **Python Manager (`/python`)**: Installer runtime Python versi stabil (**3.10.22**, **3.11.18**, **3.12.16**, **3.13.18**, **3.14.11**, dan **3.15.3**) dengan pilihan metode **`uv`** (prebuilt cepat, default), **`apt`** (deadsnakes), atau **`pyenv`** (compile dari source), dilengkapi log instalasi real-time, tombol **Set CLI Default**, hapus runtime terkelola, serta pengelola paket `pip` global.
+- **Cloudflare Turnstile (Proteksi Login)**: Pengaturan aktivasi, **Site Key**, dan **Secret Key** (dengan toggle ikon mata) di **Pengaturan Panel → Keamanan & Akun**, lengkap dengan panduan langkah demi langkah dan verifikasi server-side otomatis di `/api/auth/login` serta widget tema gelap pada halaman `/login`.
+- **Persistensi Konfigurasi Turnstile**: Penambahan endpoint khusus `POST /api/settings/turnstile` dengan penulisan atomic ke `config/panel-settings.json`, sinkronisasi ganda ke `.env` (`TURNSTILE_ENABLED`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`), dan fallback pembacaan otomatis di `routes/settings.js` serta `routes/auth.js`.
+- **Scanner Malware & Backdoor (`/security-scan`)**: Halaman keamanan baru di grup sidebar **Sistem** untuk memindai source code PHP, Node.js/JS, Python, Bash, `.htaccess`, `.env`, dan SVG secara real-time (SSE). Mendeteksi webshell/backdoor terkenal, `eval`/RCE dari input HTTP, obfuscation, reverse shell, crypto miner, ekstensi ganda (`.jpg.php`), skrip di folder `uploads`/`/tmp`, serta izin file berbahaya (`chmod 777`, `.env` terbuka), dilengkapi preview kode, **Fix chmod**, hapus permanen, riwayat 20 scan terakhir, dan ruang **Karantina (`chmod 000`)** yang dapat dipulihkan.
+- **Integrasi Navigasi & Command Palette**: Penambahan link sidebar **Projek Python**, **Python Manager**, dan **Scanner Malware** di seluruh halaman panel serta pencarian cepat `Ctrl+K`.
+- **Keamanan Paket Update**: File konfigurasi live (`.env`, `config/panel-settings.json`, `config/auth.json`, `config/login-history.json`, `config/audit-log.jsonl`) tidak lagi disertakan di dalam arsip update agar ekstraksi versi baru tidak menimpa pengaturan dan kredensial server yang sudah ada.
+
 ## v1.11.0 (2026-12-14)
 ### Fitur Baru, Keamanan & Perawatan Server
 - **SSL Satu Klik & Template Vhost**: Tombol "Aktifkan HTTPS" via Certbot + auto-renewal, serta template Nginx untuk Laravel, WordPress, SPA Statis, dan Reverse Proxy Node.js (gzip, cache aset, security headers).

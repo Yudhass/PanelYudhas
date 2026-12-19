@@ -53,19 +53,34 @@ const DEFAULT_SETTINGS = {
 };
 
 function readPanelSettings() {
+  let parsed = {};
   try {
     if (fs.existsSync(SETTINGS_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
-      return { ...DEFAULT_SETTINGS, ...parsed };
+      parsed = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) || {};
     }
   } catch {}
-  return { ...DEFAULT_SETTINGS };
+  const merged = { ...DEFAULT_SETTINGS, ...parsed };
+  // Fallback to .env / process.env so Turnstile survives panel-settings.json overwrite/reset
+  const envMap = readEnvFile().map;
+  if (parsed.turnstileSiteKey === undefined && (envMap.TURNSTILE_SITE_KEY || process.env.TURNSTILE_SITE_KEY)) {
+    merged.turnstileSiteKey = String(envMap.TURNSTILE_SITE_KEY || process.env.TURNSTILE_SITE_KEY || '').trim();
+  }
+  if (parsed.turnstileSecretKey === undefined && (envMap.TURNSTILE_SECRET_KEY || process.env.TURNSTILE_SECRET_KEY)) {
+    merged.turnstileSecretKey = String(envMap.TURNSTILE_SECRET_KEY || process.env.TURNSTILE_SECRET_KEY || '').trim();
+  }
+  if (parsed.turnstileEnabled === undefined && (envMap.TURNSTILE_ENABLED !== undefined || process.env.TURNSTILE_ENABLED !== undefined)) {
+    const raw = String(envMap.TURNSTILE_ENABLED ?? process.env.TURNSTILE_ENABLED).toLowerCase();
+    merged.turnstileEnabled = raw === 'true' || raw === '1';
+  }
+  return merged;
 }
 
 function writePanelSettings(nextSettings) {
   fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true });
   const merged = { ...DEFAULT_SETTINGS, ...nextSettings };
-  fs.writeFileSync(SETTINGS_FILE, JSON.stringify(merged, null, 2));
+  const tmpFile = `${SETTINGS_FILE}.tmp.${process.pid}`;
+  fs.writeFileSync(tmpFile, JSON.stringify(merged, null, 2), 'utf8');
+  fs.renameSync(tmpFile, SETTINGS_FILE);
   return merged;
 }
 
@@ -139,7 +154,7 @@ function getAdminInfo() {
 }
 
 function getRuntimeInfo() {
-  let version = '1.11.0';
+  let version = '1.12.0';
   try {
     const pkg = JSON.parse(fs.readFileSync(PKG_FILE, 'utf8'));
     if (pkg && pkg.version) version = pkg.version;
@@ -162,7 +177,7 @@ function getPanelVersion() {
     const pkg = JSON.parse(fs.readFileSync(PKG_FILE, 'utf8'));
     if (pkg && pkg.version) return pkg.version;
   } catch {}
-  return '1.11.0';
+  return '1.12.0';
 }
 
 function getPublicMeta() {
@@ -310,6 +325,38 @@ router.post('/branding', brandingUpload.fields([{ name: 'logo', maxCount: 1 }, {
   }
 });
 
+
+router.post('/turnstile', (req, res) => {
+  const prevSettings = readPanelSettings();
+  const nextEnabled = req.body?.turnstileEnabled === undefined ? Boolean(prevSettings.turnstileEnabled) : Boolean(req.body.turnstileEnabled);
+  const nextSiteKey = req.body?.turnstileSiteKey === undefined ? String(prevSettings.turnstileSiteKey || '').trim() : String(req.body.turnstileSiteKey || '').trim();
+  const nextSecretKey = req.body?.turnstileSecretKey === undefined ? String(prevSettings.turnstileSecretKey || '').trim() : String(req.body.turnstileSecretKey || '').trim();
+
+  if (nextEnabled && (!nextSiteKey || !nextSecretKey)) {
+    return res.status(400).json({ error: 'Site Key dan Secret Key Cloudflare Turnstile wajib diisi sebelum mengaktifkan fitur ini.' });
+  }
+
+  const saved = writePanelSettings({
+    ...prevSettings,
+    turnstileEnabled: nextEnabled,
+    turnstileSiteKey: nextSiteKey,
+    turnstileSecretKey: nextSecretKey
+  });
+
+  updateEnvKeys({
+    TURNSTILE_ENABLED: nextEnabled ? 'true' : 'false',
+    TURNSTILE_SITE_KEY: nextSiteKey,
+    TURNSTILE_SECRET_KEY: nextSecretKey
+  });
+
+  res.json({
+    success: true,
+    settings: saved,
+    turnstileEnabled: nextEnabled,
+    ready: Boolean(nextEnabled && nextSiteKey && nextSecretKey)
+  });
+});
+
 router.post('/security', (req, res) => {
   const { sessionSecret, generateSecret, sessionMaxAgeHours, trustProxy, ipWhitelist, loginMaxAttempts, loginLockoutMinutes, secureCookies, turnstileEnabled, turnstileSiteKey, turnstileSecretKey } = req.body;
   const hours = Number(sessionMaxAgeHours);
@@ -356,6 +403,12 @@ router.post('/security', (req, res) => {
     turnstileEnabled: nextTurnstileEnabled,
     turnstileSiteKey: nextTurnstileSiteKey,
     turnstileSecretKey: nextTurnstileSecretKey
+  });
+
+  updateEnvKeys({
+    TURNSTILE_ENABLED: nextTurnstileEnabled ? 'true' : 'false',
+    TURNSTILE_SITE_KEY: nextTurnstileSiteKey,
+    TURNSTILE_SECRET_KEY: nextTurnstileSecretKey
   });
 
   res.json({ success: true, settings: saved, restartRequired });

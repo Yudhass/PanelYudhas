@@ -1022,3 +1022,27 @@ function toggleTurnstileSecretVisibility() {
   if (openIcon) openIcon.classList.toggle('hidden', isPass);
   if (closedIcon) closedIcon.classList.toggle('hidden', !isPass);
 }
+
+async function saveTurnstileSettings() {
+  const payload = {
+    turnstileEnabled: Boolean(document.getElementById('set-turnstile-enabled')?.checked),
+    turnstileSiteKey: (document.getElementById('set-turnstile-site-key')?.value || '').trim(),
+    turnstileSecretKey: (document.getElementById('set-turnstile-secret-key')?.value || '').trim()
+  };
+  showLoading('Menyimpan konfigurasi Cloudflare Turnstile...');
+  try {
+    const res = await fetch('/api/settings/turnstile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Gagal menyimpan pengaturan Turnstile');
+    uiToast('Pengaturan Cloudflare Turnstile tersimpan permanen di server (panel-settings.json & .env).', 'success');
+    await loadSettings();
+  } catch (err) {
+    uiToast(err.message, 'error');
+  } finally {
+    hideLoading();
+  }
+}

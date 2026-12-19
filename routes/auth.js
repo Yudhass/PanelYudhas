@@ -47,12 +47,23 @@ function recordLoginHistory(req, username) {
 }
 
 function readPanelCfg() {
+  let cfg = {};
   try {
     if (fs.existsSync(settingsFile)) {
-      return JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+      cfg = JSON.parse(fs.readFileSync(settingsFile, 'utf8')) || {};
     }
   } catch {}
-  return {};
+  if (cfg.turnstileSiteKey === undefined && process.env.TURNSTILE_SITE_KEY) {
+    cfg.turnstileSiteKey = String(process.env.TURNSTILE_SITE_KEY).trim();
+  }
+  if (cfg.turnstileSecretKey === undefined && process.env.TURNSTILE_SECRET_KEY) {
+    cfg.turnstileSecretKey = String(process.env.TURNSTILE_SECRET_KEY).trim();
+  }
+  if (cfg.turnstileEnabled === undefined && process.env.TURNSTILE_ENABLED !== undefined) {
+    const raw = String(process.env.TURNSTILE_ENABLED).toLowerCase();
+    cfg.turnstileEnabled = raw === 'true' || raw === '1';
+  }
+  return cfg;
 }
 
 function getRateLimitCfg() {
