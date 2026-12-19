@@ -249,6 +249,7 @@ const YP_STATIC_CMDK = [
   { group: 'Halaman', label: 'File Manager', keywords: 'berkas folder edit upload', url: '/files' },
   { group: 'Halaman', label: 'Projek PHP', keywords: 'laravel wordpress fpm', url: '/php-projects' },
   { group: 'Halaman', label: 'Projek Node.js (PM2)', keywords: 'node pm2 script', url: '/node-projects' },
+  { group: 'Halaman', label: 'Projek Python (PM2)', keywords: 'python fastapi django flask streamlit bot', url: '/python-projects' },
   { group: 'Halaman', label: 'Nginx Virtual Host & SSL', keywords: 'vhost domain https certbot', url: '/nginx' },
   { group: 'Halaman', label: 'MariaDB Database', keywords: 'mysql sql user', url: '/mariadb' },
   { group: 'Halaman', label: 'phpMyAdmin', keywords: 'pma db', url: '/phpmyadmin' },
@@ -257,6 +258,7 @@ const YP_STATIC_CMDK = [
   { group: 'Halaman', label: 'Backup Database', keywords: 'mysqldump sql', url: '/backup-db' },
   { group: 'Halaman', label: 'Node.js Manager', keywords: 'nvm versi node', url: '/pm2' },
   { group: 'Halaman', label: 'PHP Manager', keywords: 'versi php ekstensi', url: '/php' },
+  { group: 'Halaman', label: 'Python Manager', keywords: 'python uv pyenv pip versi runtime', url: '/python' },
   { group: 'Halaman', label: 'Terminal & SSH', keywords: 'bash shell console', url: '/terminal' },
   { group: 'Halaman', label: 'Cron Jobs', keywords: 'jadwal cron', url: '/cron' },
   { group: 'Halaman', label: 'Log Viewer & Audit Log', keywords: 'error syslog audit jsonl', url: '/logs' },
@@ -345,9 +347,10 @@ async function loadDynamicCmdkItems() {
   if (ypCmdkLoadedDynamic) return;
   ypCmdkLoadedDynamic = true;
   try {
-    const [nxRes, pm2Res] = await Promise.all([
+    const [nxRes, pm2Res, pyRes] = await Promise.all([
       fetch('/api/nginx/sites').then(r => r.ok ? r.json() : {}).catch(() => ({})),
-      fetch('/api/pm2/list').then(r => r.ok ? r.json() : {}).catch(() => ({}))
+      fetch('/api/pm2/list').then(r => r.ok ? r.json() : {}).catch(() => ({})),
+      fetch('/api/python/apps').then(r => r.ok ? r.json() : {}).catch(() => ({}))
     ]);
     const dynamic = [];
     for (const s of (nxRes.sites || [])) {
@@ -364,6 +367,14 @@ async function loadDynamicCmdkItems() {
         label: `${a.name} (${a.status || 'unknown'})`,
         keywords: `pm2 node ${a.name} ${a.cwd || ''}`,
         url: `/node-projects?project=${encodeURIComponent(a.name)}`
+      });
+    }
+    for (const a of (pyRes.apps || [])) {
+      dynamic.push({
+        group: 'App Python',
+        label: `${a.name} (${a.status || 'unknown'})`,
+        keywords: `python ${a.framework || ''} ${a.name} ${a.cwd || ''}`,
+        url: `/python-projects?project=${encodeURIComponent(a.name)}`
       });
     }
     ypCmdkItems = dynamic;

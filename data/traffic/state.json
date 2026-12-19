@@ -1,0 +1,9 @@
+{
+  "sources": {
+    "/var/log/nginx/yudha-traffic.log": {
+      "inode": 767839,
+      "offset": 698
+    }
+  },
+  "lastPruneAt": 1797633225576
+}

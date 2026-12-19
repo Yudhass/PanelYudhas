@@ -15,6 +15,7 @@ const pmaRoutes = require('./routes/phpmyadmin');
 const pm2Routes = require('./routes/pm2');
 const phpRoutes = require('./routes/php');
 const nodeRoutes = require('./routes/node');
+const pythonRoutes = require('./routes/python');
 const cloudflareRoutes = require('./routes/cloudflare');
 const monitorRoutes = require('./routes/monitor');
 const settingsRoutes = require('./routes/settings');
@@ -148,6 +149,7 @@ app.use('/api/phpmyadmin', requireAuth, pmaRoutes);
 app.use('/api/pm2', requireAuth, pm2Routes);
 app.use('/api/php', requireAuth, phpRoutes);
 app.use('/api/node', requireAuth, nodeRoutes);
+app.use('/api/python', requireAuth, pythonRoutes);
 app.use('/api/cloudflare', requireAuth, cloudflareRoutes);
 app.use('/api/monitor', requireAuth, monitorRoutes);
 app.use('/api/settings', requireAuth, settingsRoutes);
@@ -155,7 +157,7 @@ app.use('/api/cron', requireAuth, cronRoutes);
 app.use('/api/logs', requireAuth, logsRoutes);
 app.use('/api/backup', requireAuth, backupRoutes);
 
-const pageRoutes = ['dashboard', 'monitor', 'files', 'php-projects', 'node-projects', 'nginx', 'mariadb', 'phpmyadmin', 'cloudflare', 'pm2', 'php', 'terminal', 'backup-sc', 'backup-db', 'cron', 'logs', 'settings', 'changelog'];
+const pageRoutes = ['dashboard', 'monitor', 'files', 'php-projects', 'node-projects', 'python-projects', 'nginx', 'mariadb', 'phpmyadmin', 'cloudflare', 'pm2', 'php', 'python', 'terminal', 'backup-sc', 'backup-db', 'cron', 'logs', 'settings', 'changelog'];
 pageRoutes.forEach((page) => {
   app.get([`/${page}`, `/${page}/*`], requireAuth, (req, res) => {
     res.sendFile(path.join(__dirname, 'public', `${page}.html`));

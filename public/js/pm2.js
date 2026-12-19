@@ -56,25 +56,43 @@ async function loadPm2() {
 }
 
 async function startPm2App() {
+  const name = document.getElementById('pm2-name').value.trim();
+  const cwd = document.getElementById('pm2-cwd').value.trim();
+  const script = document.getElementById('pm2-script').value.trim();
   const npmScript = (document.getElementById('pm2-pkg-script')?.value || '').trim();
   const customCommand = (document.getElementById('pm2-custom-cmd')?.value || '').trim();
-  const res = await fetch('/api/pm2/start', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      name: document.getElementById('pm2-name').value,
-      cwd: document.getElementById('pm2-cwd').value,
-      script: document.getElementById('pm2-script').value,
-      npmScript: customCommand ? '' : npmScript,
-      customCommand,
-      envVars: document.getElementById('pm2-env').value,
-      npmInstall: document.getElementById('pm2-npminstall').checked,
-      interpreter: (document.getElementById('pm2-node-interpreter')?.value || '')
-    })
-  });
-  const data = await res.json();
-  if (data.error) return uiToast(data.error, 'error');
-  uiToast('Aplikasi berhasil dijalankan di PM2', 'success');
-  loadPm2();
+
+  if (!name || !cwd || (!script && !npmScript && !customCommand)) {
+    return uiToast('Nama app, Folder project, dan Entry file / Command wajib diisi', 'warn');
+  }
+
+  showLoading(`Menjalankan ${name} via PM2...`);
+  try {
+    const res = await fetch('/api/pm2/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name,
+        cwd,
+        script,
+        npmScript: customCommand ? '' : npmScript,
+        customCommand,
+        envVars: document.getElementById('pm2-env').value,
+        npmInstall: document.getElementById('pm2-npminstall').checked,
+        interpreter: (document.getElementById('pm2-node-interpreter')?.value || '')
+      })
+    });
+    const text = await res.text();
+    let data = {};
+    try { data = JSON.parse(text); } catch { data = { error: text || `HTTP ${res.status}` }; }
+    if (!res.ok || data.error) return uiToast(data.error || 'Gagal menjalankan aplikasi', 'error');
+    uiToast('Aplikasi berhasil dijalankan di PM2', 'success');
+    await loadPm2();
+  } catch (err) {
+    uiToast(err.message || 'Terjadi kesalahan jaringan', 'error');
+  } finally {
+    hideLoading();
+  }
 }
 
 function onPm2PkgScriptSelect() {

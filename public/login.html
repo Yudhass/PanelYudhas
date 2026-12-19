@@ -273,6 +273,8 @@
             </div>
           </div>
 
+          <div id="turnstileWrap" style="display:none; margin-bottom:16px; justify-content:center;"></div>
+
           <div id="errorBox" class="error-box"></div>
 
           <button type="submit" id="submitBtn" class="submit-btn">Masuk</button>
@@ -308,6 +310,9 @@
 
   <script>
     let isSetup = false;
+    let turnstileRequired = false;
+    let turnstileToken = '';
+    let turnstileWidgetId = null;
 
     const passwordInput = document.getElementById('password');
     const togglePasswordBtn = document.getElementById('togglePassword');
@@ -321,6 +326,34 @@
       eyeClosed.style.display = isPassword ? 'block' : 'none';
       togglePasswordBtn.setAttribute('aria-label', isPassword ? 'Sembunyikan password' : 'Tampilkan password');
     });
+
+
+    function loadTurnstileWidget(siteKey) {
+      const wrap = document.getElementById('turnstileWrap');
+      if (!wrap || !siteKey) return;
+      turnstileRequired = true;
+      wrap.style.display = 'flex';
+      const renderWidget = () => {
+        if (!window.turnstile || turnstileWidgetId !== null) return;
+        turnstileWidgetId = window.turnstile.render('#turnstileWrap', {
+          sitekey: siteKey,
+          theme: 'dark',
+          callback: (token) => { turnstileToken = token || ''; },
+          'expired-callback': () => { turnstileToken = ''; },
+          'error-callback': () => { turnstileToken = ''; }
+        });
+      };
+      if (window.turnstile) {
+        renderWidget();
+      } else {
+        const script = document.createElement('script');
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        script.async = true;
+        script.defer = true;
+        script.onload = renderWidget;
+        document.head.appendChild(script);
+      }
+    }
 
     async function init() {
       const res = await fetch('/api/auth/status');
@@ -342,6 +375,9 @@
         const btn = document.getElementById('openForgotBtn');
         if (btn && !data.telegramResetAvailable) {
           btn.title = 'Bot Telegram belum dikonfigurasi di Pengaturan Panel';
+        }
+        if (data.turnstileEnabled && data.turnstileSiteKey) {
+          loadTurnstileWidget(data.turnstileSiteKey);
         }
       }
     }
@@ -436,15 +472,26 @@
       submitBtn.textContent = 'Memproses...';
       try {
         const endpoint = isSetup ? '/api/auth/setup' : '/api/auth/login';
+        if (!isSetup && turnstileRequired && !turnstileToken) {
+          errBox.textContent = 'Harap selesaikan verifikasi keamanan Cloudflare Turnstile terlebih dahulu.';
+          errBox.classList.add('show');
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Masuk';
+          return;
+        }
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, password })
+          body: JSON.stringify({ username, password, cfTurnstileResponse: turnstileToken })
         });
         const data = await res.json();
         if (!res.ok) {
           errBox.textContent = data.error || 'Gagal autentikasi';
           errBox.classList.add('show');
+          if (window.turnstile && turnstileWidgetId !== null) {
+            try { window.turnstile.reset(turnstileWidgetId); } catch {}
+            turnstileToken = '';
+          }
           return;
         }
         window.location.href = '/';

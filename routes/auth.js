@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const https = require('https');
 const { sendTelegramMessage, sendWebhookMessage } = require('../lib/telegram');
 const { logAudit } = require('../lib/auditLog');
 const router = express.Router();
@@ -67,6 +68,48 @@ function getRateLimitCfg() {
   return { maxAttempts: 5, lockoutMs: 15 * 60 * 1000 };
 }
 
+
+function verifyTurnstile(token, secretKey, remoteIp) {
+  return new Promise((resolve) => {
+    if (!token || !secretKey) return resolve({ ok: false, error: 'Token Turnstile tidak ditemukan' });
+    const postData = new URLSearchParams({
+      secret: secretKey,
+      response: token,
+      ...(remoteIp ? { remoteip: remoteIp } : {})
+    }).toString();
+
+    const req = https.request({
+      hostname: 'challenges.cloudflare.com',
+      path: '/turnstile/v0/siteverify',
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Content-Length': Buffer.byteLength(postData)
+      },
+      timeout: 8000
+    }, (res) => {
+      let body = '';
+      res.on('data', (chunk) => { body += chunk; });
+      res.on('end', () => {
+        try {
+          const parsed = JSON.parse(body || '{}');
+          resolve({ ok: Boolean(parsed.success), codes: parsed['error-codes'] || [] });
+        } catch {
+          resolve({ ok: false, error: 'Respon verifikasi Cloudflare tidak valid' });
+        }
+      });
+    });
+
+    req.on('error', () => resolve({ ok: false, error: 'Gagal menghubungi server verifikasi Cloudflare' }));
+    req.on('timeout', () => {
+      req.destroy();
+      resolve({ ok: false, error: 'Waktu verifikasi Cloudflare habis' });
+    });
+    req.write(postData);
+    req.end();
+  });
+}
+
 const getAdmin = () => {
   if (!fs.existsSync(authFile)) return null;
   try {
@@ -84,7 +127,9 @@ router.get('/status', (req, res) => {
     setupRequired: !admin,
     authenticated: !!(req.session && req.session.authenticated),
     username: admin ? admin.username : null,
-    telegramResetAvailable: Boolean(cfg.telegramBotToken && cfg.telegramChatId)
+    telegramResetAvailable: Boolean(cfg.telegramBotToken && cfg.telegramChatId),
+    turnstileEnabled: Boolean(cfg.turnstileEnabled && cfg.turnstileSiteKey && cfg.turnstileSecretKey),
+    turnstileSiteKey: (cfg.turnstileEnabled && cfg.turnstileSiteKey && cfg.turnstileSecretKey) ? String(cfg.turnstileSiteKey) : ''
   });
 });
 
@@ -114,6 +159,18 @@ router.post('/login', async (req, res) => {
   if (rec && rec.lockedUntil && rec.lockedUntil > now) {
     const mins = Math.ceil((rec.lockedUntil - now) / 60000);
     return res.status(429).json({ error: `Terlalu banyak percobaan login gagal. Coba lagi dalam ${mins} menit.` });
+  }
+
+  const cfg = readPanelCfg();
+  if (cfg.turnstileEnabled && cfg.turnstileSiteKey && cfg.turnstileSecretKey) {
+    const token = String(req.body?.cfTurnstileResponse || req.body?.['cf-turnstile-response'] || '').trim();
+    if (!token) {
+      return res.status(403).json({ error: 'Harap selesaikan verifikasi keamanan Cloudflare Turnstile terlebih dahulu.' });
+    }
+    const tsRes = await verifyTurnstile(token, cfg.turnstileSecretKey, ip);
+    if (!tsRes.ok) {
+      return res.status(403).json({ error: tsRes.error || 'Verifikasi Cloudflare Turnstile gagal. Silakan coba lagi.' });
+    }
   }
 
   const admin = getAdmin();

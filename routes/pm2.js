@@ -210,7 +210,7 @@ router.get('/package-scripts', (req, res) => {
 });
 
 router.post('/start', async (req, res) => {
-  const { name, cwd, script, args, envVars, npmInstall, useNpmStart, npmScript, customCommand, interpreter } = req.body;
+  const { name, cwd, script, args, envVars, npmInstall, useNpmStart, npmScript, customCommand, interpreter, maxMemoryRestart } = req.body || {};
   const hasCustomRun = Boolean(useNpmStart || (npmScript && String(npmScript).trim()) || (customCommand && String(customCommand).trim()));
   if (!name || !cwd || (!hasCustomRun && !script)) {
     return res.status(400).json({ error: 'Nama app, Folder project, dan Entry file / Command wajib diisi' });
@@ -232,14 +232,14 @@ router.post('/start', async (req, res) => {
     fs.writeFileSync(path.join(cwd, '.env'), envVars);
   }
 
-  let setupCmd = `cd ${shellQuote(cwd)}`;
-  if (npmInstall) setupCmd += ` && npm install --production`;
-
+  let envPrefix = '';
   let safeInterpreter = '';
-  if (interpreter && typeof interpreter === 'string') {
+  if (interpreter && typeof interpreter === 'string' && interpreter.trim()) {
     if (!fs.existsSync(interpreter) || !fs.statSync(interpreter).isFile()) {
       return res.status(400).json({ error: 'Path interpreter tidak valid' });
     }
+    const binDir = path.dirname(interpreter);
+    envPrefix = `PATH=${shellQuote(binDir)}:"$PATH" `;
     safeInterpreter = ` --interpreter ${shellQuote(interpreter)}`;
   }
 
@@ -251,6 +251,9 @@ router.post('/start', async (req, res) => {
     }
     memFlag = ` --max-memory-restart ${cleanMem}`;
   }
+
+  let setupCmd = `cd ${shellQuote(cwd)}`;
+  if (npmInstall) setupCmd += ` && ${envPrefix}npm install --production`;
 
   let fullCmd;
   if (hasCustomRun) {
@@ -268,11 +271,11 @@ router.post('/start', async (req, res) => {
       ? args.trim().split(/\s+/).map((tok) => shellQuote(tok)).join(' ')
       : '';
     const argFlag = argTokens ? ` -- ${argTokens}` : '';
-    fullCmd = `${setupCmd} && pm2 start ${shellQuote(script)} --name ${shellQuote(name)}${safeInterpreter} --update-env${argFlag} && pm2 save`;
+    fullCmd = `${setupCmd} && ${envPrefix}pm2 start ${shellQuote(script)} --name ${shellQuote(name)}${safeInterpreter}${memFlag} --update-env${argFlag} && pm2 save`;
   }
 
   const result = await runCmd(fullCmd, { cwd });
-  if (!result.ok) return res.status(500).json({ error: result.stderr || result.stdout });
+  if (!result.ok) return res.status(500).json({ error: cleanLogText(result.stderr || result.stdout) || 'Gagal menjalankan aplikasi di PM2' });
   res.json({ success: true, output: result.stdout });
 });
 
@@ -470,12 +473,24 @@ router.post('/update-config', async (req, res) => {
     return res.status(400).json({ error: 'Argumen mengandung karakter shell yang tidak diizinkan' });
   }
 
+  let envPrefix = '';
   let safeInterpreter = '';
   if (interpreter && typeof interpreter === 'string' && interpreter.trim()) {
     if (!fs.existsSync(interpreter) || !fs.statSync(interpreter).isFile()) {
       return res.status(400).json({ error: 'Path interpreter Node.js tidak valid' });
     }
+    const binDir = path.dirname(interpreter);
+    envPrefix = `PATH=${shellQuote(binDir)}:"$PATH" `;
     safeInterpreter = ` --interpreter ${shellQuote(interpreter)}`;
+  }
+
+  let memFlag = '';
+  const cleanMem = String(maxMemoryRestart || '').trim().toUpperCase();
+  if (cleanMem) {
+    if (!/^\d+[KMG]?$/.test(cleanMem)) {
+      return res.status(400).json({ error: 'Format batas memori tidak valid (contoh: 300M, 512M, 1G)' });
+    }
+    memFlag = ` --max-memory-restart ${cleanMem}`;
   }
 
   const hasCustomRun = Boolean((npmScript && String(npmScript).trim()) || (customCommand && String(customCommand).trim()));
@@ -492,7 +507,7 @@ router.post('/update-config', async (req, res) => {
       ? args.trim().split(/\s+/).map((tok) => shellQuote(tok)).join(' ')
       : '';
     const argFlag = argTokens ? ` -- ${argTokens}` : '';
-    startCmd = `pm2 start ${shellQuote(script)} --name ${shellQuote(name)}${safeInterpreter}${memFlag} --update-env${argFlag} && pm2 save`;
+    startCmd = `${envPrefix}pm2 start ${shellQuote(script)} --name ${shellQuote(name)}${safeInterpreter}${memFlag} --update-env${argFlag} && pm2 save`;
   }
 
   await runCmd(`pm2 delete ${shellQuote(name)}`, { cwd });

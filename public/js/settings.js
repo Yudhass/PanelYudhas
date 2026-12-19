@@ -81,6 +81,21 @@ async function loadSettings() {
     document.getElementById('set-login-lock').value = settings.loginLockoutMinutes || 15;
     document.getElementById('set-secure-cookies').checked = Boolean(settings.secureCookies);
 
+    // Cloudflare Turnstile
+    const tsEnabled = Boolean(settings.turnstileEnabled);
+    const tsEnEl = document.getElementById('set-turnstile-enabled');
+    if (tsEnEl) tsEnEl.checked = tsEnabled;
+    const tsSiteEl = document.getElementById('set-turnstile-site-key');
+    if (tsSiteEl) tsSiteEl.value = settings.turnstileSiteKey || '';
+    const tsSecEl = document.getElementById('set-turnstile-secret-key');
+    if (tsSecEl) tsSecEl.value = settings.turnstileSecretKey || '';
+    const tsBadge = document.getElementById('set-turnstile-badge');
+    if (tsBadge) {
+      const ready = tsEnabled && settings.turnstileSiteKey && settings.turnstileSecretKey;
+      tsBadge.textContent = ready ? 'Aktif' : 'Nonaktif';
+      tsBadge.className = 'badge ' + (ready ? 'badge-on' : 'badge-off');
+    }
+
     // Services tab
     document.getElementById('set-nginx-avail').value = env.NGINX_SITES_AVAILABLE || '/etc/nginx/sites-available';
     document.getElementById('set-nginx-enabled').value = env.NGINX_SITES_ENABLED || '/etc/nginx/sites-enabled';
@@ -585,7 +600,10 @@ async function saveSecuritySettings() {
     ipWhitelist: document.getElementById('set-ip-whitelist').value.trim(),
     loginMaxAttempts: Number(document.getElementById('set-login-max').value),
     loginLockoutMinutes: Number(document.getElementById('set-login-lock').value),
-    secureCookies: document.getElementById('set-secure-cookies').checked
+    secureCookies: document.getElementById('set-secure-cookies').checked,
+    turnstileEnabled: Boolean(document.getElementById('set-turnstile-enabled')?.checked),
+    turnstileSiteKey: (document.getElementById('set-turnstile-site-key')?.value || '').trim(),
+    turnstileSecretKey: (document.getElementById('set-turnstile-secret-key')?.value || '').trim()
   };
   showLoading('Menyimpan pengaturan keamanan...');
   try {
@@ -992,4 +1010,15 @@ async function importPanelBackup(input) {
   } finally {
     hideLoading();
   }
+}
+
+function toggleTurnstileSecretVisibility() {
+  const inp = document.getElementById('set-turnstile-secret-key');
+  const openIcon = document.getElementById('ts-eye-open');
+  const closedIcon = document.getElementById('ts-eye-closed');
+  if (!inp) return;
+  const isPass = inp.type === 'password';
+  inp.type = isPass ? 'text' : 'password';
+  if (openIcon) openIcon.classList.toggle('hidden', isPass);
+  if (closedIcon) closedIcon.classList.toggle('hidden', !isPass);
 }

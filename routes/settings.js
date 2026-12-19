@@ -46,7 +46,10 @@ const DEFAULT_SETTINGS = {
   alertWebhookUrl: '',
   alertEnabled: false,
   alertDiskThreshold: 90,
-  alertRamThreshold: 90
+  alertRamThreshold: 90,
+  turnstileEnabled: false,
+  turnstileSiteKey: '',
+  turnstileSecretKey: ''
 };
 
 function readPanelSettings() {
@@ -180,7 +183,9 @@ function getPublicMeta() {
     terminalFontSize: settings.terminalFontSize,
     monitorDefaultIntervalMs: settings.monitorDefaultIntervalMs,
     monitorHistoryPoints: settings.monitorHistoryPoints,
-    trafficRetentionDays: settings.trafficRetentionDays
+    trafficRetentionDays: settings.trafficRetentionDays,
+    turnstileEnabled: Boolean(settings.turnstileEnabled && settings.turnstileSiteKey && settings.turnstileSecretKey),
+    turnstileSiteKey: settings.turnstileEnabled ? String(settings.turnstileSiteKey || '') : ''
   };
 }
 
@@ -306,7 +311,7 @@ router.post('/branding', brandingUpload.fields([{ name: 'logo', maxCount: 1 }, {
 });
 
 router.post('/security', (req, res) => {
-  const { sessionSecret, generateSecret, sessionMaxAgeHours, trustProxy, ipWhitelist, loginMaxAttempts, loginLockoutMinutes, secureCookies } = req.body;
+  const { sessionSecret, generateSecret, sessionMaxAgeHours, trustProxy, ipWhitelist, loginMaxAttempts, loginLockoutMinutes, secureCookies, turnstileEnabled, turnstileSiteKey, turnstileSecretKey } = req.body;
   const hours = Number(sessionMaxAgeHours);
   if (!Number.isFinite(hours) || hours < 1 || hours > 8760) {
     return res.status(400).json({ error: 'Durasi sesi harus antara 1 - 8760 jam.' });
@@ -332,13 +337,25 @@ router.post('/security', (req, res) => {
   if (Boolean(trustProxy) !== prevTrust) restartRequired = true;
 
   updateEnvKeys(envUpdates);
+  const prevSettings = readPanelSettings();
+  const nextTurnstileEnabled = turnstileEnabled === undefined ? Boolean(prevSettings.turnstileEnabled) : Boolean(turnstileEnabled);
+  const nextTurnstileSiteKey = turnstileSiteKey === undefined ? String(prevSettings.turnstileSiteKey || '').trim() : String(turnstileSiteKey || '').trim();
+  const nextTurnstileSecretKey = turnstileSecretKey === undefined ? String(prevSettings.turnstileSecretKey || '').trim() : String(turnstileSecretKey || '').trim();
+
+  if (nextTurnstileEnabled && (!nextTurnstileSiteKey || !nextTurnstileSecretKey)) {
+    return res.status(400).json({ error: 'Site Key dan Secret Key Cloudflare Turnstile wajib diisi sebelum mengaktifkan fitur ini.' });
+  }
+
   const saved = writePanelSettings({
-    ...readPanelSettings(),
+    ...prevSettings,
     sessionMaxAgeHours: hours,
     ipWhitelist: String(ipWhitelist || '').trim(),
     loginMaxAttempts: Math.min(50, Math.max(1, Number(loginMaxAttempts) || 5)),
     loginLockoutMinutes: Math.min(1440, Math.max(1, Number(loginLockoutMinutes) || 15)),
-    secureCookies: Boolean(secureCookies)
+    secureCookies: Boolean(secureCookies),
+    turnstileEnabled: nextTurnstileEnabled,
+    turnstileSiteKey: nextTurnstileSiteKey,
+    turnstileSecretKey: nextTurnstileSecretKey
   });
 
   res.json({ success: true, settings: saved, restartRequired });

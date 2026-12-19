@@ -1,0 +1,11 @@
+PORT=8888
+SESSION_SECRET=yudha_panel_secret_key_change_this_123456789
+DB_SOCKET=/run/mysqld/mysqld.sock
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_ROOT_USER=root
+DB_ROOT_PASS=
+PMA_DIR=/var/www/phpmyadmin
+NGINX_SITES_AVAILABLE=/etc/nginx/sites-available
+NGINX_SITES_ENABLED=/etc/nginx/sites-enabled
+DEFAULT_FILE_ROOT=/var/www
